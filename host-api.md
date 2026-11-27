@@ -84,7 +84,8 @@ Labels contain at most 96 characters. Types are `bool`, `int` and `text`.
 Integer values range from -2147483647 through 2147483647. The JSON encoding of
 a text value occupies at most 256 UTF-8 bytes. Values persist, while definitions
 are declared again when the Mod loads. Render the setting controls in your own
-page or window using these operations.
+page or window using these operations, or attach them to the built-in Settings
+window with `WorkshopSettingsUi`.
 
 ## Community profile, inventory and commerce
 
@@ -379,6 +380,106 @@ eight tabs. Titles have up to 96 characters and bodies up to 1024. An action is
 actions and four inputs, with unique control IDs. Subscribe to
 `window_extension_action` for `feature_id`, `extension_id`, `action_id` and to
 `window_extension_submit` for `feature_id`, `extension_id`, `input_id`, `text`.
+
+## Authoring Settings and display pages
+
+`WorkshopSettingsUi` extends the production Settings window. Use `settings`
+for its normal categories and `design` for its **Display & Language** page
+(`display`). Both surfaces can add pages to the Mod selector in the Settings
+header. Discover existing page, control and setting IDs at runtime.
+
+| Operation | Arguments | Successful data |
+| --- | --- | --- |
+| `settings_ui.targets` | `surface`, optional `page`, `offset=0` | `pages`, paginated `controls` and `settings`, their totals, `next_offset` |
+| `settings_ui.register_page` | `surface`, `id`, `title`, `tree?`, `placement="page"`, `target?`, `setting_ids?`, `host_setting_ids?` | `id`, `surface`, `generation` |
+| `settings_ui.update_control` | `id`, `control_id`, `changes` | `id`, `surface`, `generation` |
+| `settings_ui.register_override` | `surface`, `id`, `target`, `spec` | `id`, `surface`, `generation` |
+| `settings_ui.open` | `id` | `id`, `surface`, `placement` |
+| `settings_ui.unregister` | `id` | `id` |
+| `settings_ui.list` | `offset=0` | Owner-scoped `entries`, `total`, `next_offset` |
+| `settings_ui.host_get` | `surface`, `id` | The official setting's current `value`, type and constraints |
+| `settings_ui.host_set` | `surface`, `id`, `value` | The normalized official setting snapshot after applying and saving |
+
+Declare API `1.3.0`, the `host` capability and the events you handle. Add
+`images` for embedded art. Use a compatible game build with Settings UI support
+and the native click fixes. `page` adds a new page, `section` appends a block to the target page's scroll area, and
+`replace` draws the Mod page in place of the official page under the same
+navigation button. Set `target` to a native page ID for `section` and `replace`.
+Declare a tree or at least one setting ID. Registering the same ID updates it.
+`UpdateControl` patches an existing tree node while preserving its draft and
+focus. The original page is restored when the replacement is removed or the
+Mod is stopped. Competing overrides and replacements use ordered owner and
+entry IDs.
+
+Use `setting_ids` for values already declared with `settings.register`. The host
+draws and saves switches, integer inputs and text inputs. `host_setting_ids`
+draws real controls for cataloged official settings, including display scales,
+language, audio, behavior, and reminder preferences. These controls and the
+direct host settings operations use the normal settings application and save
+transaction. The catalog reports which targets accept sections, page replacement,
+cosmetic patches, or button action overrides. Redemption and destructive
+confirmation pages are managed by the host.
+
+For an official control, `spec` accepts supported combinations of `text`,
+`tooltip`, `icon_asset`, `visible`, and `enabled`. An `action_id` on an
+interceptable button routes subsequent clicks to the Mod. Discover compatible
+fields from the target's control type. For example, `sfx_preview`,
+`voice_preview`, and `haoqing_random` can route an action. Scaled presentation,
+availability, and original handlers are restored when the override is removed.
+
+Declare the event names in `WorkshopModDefinition.Events`. Events are delivered
+to the owning Mod and carry scalar string fields. `settings_ui_action` contains
+`surface`, `id`, `control_id`, `action_id`, and `generation`.
+`settings_ui_submit` includes submitted `text`. `settings_ui_input` reports input
+on controls that opt in with `notify_input`.
+`settings_ui_changed` includes `setting_id`, `scope` (`mod` or `host`), and the
+persisted `value` when a player commits a rendered setting. A rejected commit
+restores the persisted value and fires `settings_ui_error` with `setting_id`,
+`scope`, and `error`. Direct requests return through `host_result`.
+
+Return these commands from `OnEvent`. Register settings during `mod_loaded`,
+and wait for their successful `host_result` before opening the form. The complete
+[Chess Club example](examples/managed-chess-club/README.md) demonstrates the
+registration sequence and callbacks.
+
+```csharp
+WorkshopSettingsUi.RegisterSetting("declare-grid", "show_grid", "显示网格", true);
+WorkshopSettingsUi.RegisterForm("add-form", "board_options", "棋盘选项", new[] { "show_grid" });
+WorkshopSettingsUi.RegisterPage("redraw-display", "my_display", "显示与语言",
+    new { id = "preview", type = "label", text = "棋社主题" },
+    surface: WorkshopSettingsUi.Design, placement: WorkshopSettingsUi.Replace,
+    target: "display", hostSettingIds: new[] { "interface_scale", "jiahao_scale", "locale" });
+```
+
+### Authored control trees
+
+Each node has a unique `id` and a `type`. Widths and heights use authored
+logical units and follow the host interface scale. A page accepts up to 100
+nodes with a maximum depth of eight. Dimensions range from zero to 2048.
+Images and canvases require positive width and height.
+
+| Type | Additional fields |
+| --- | --- |
+| `column`, `row` | `children`, optional `align` (`start`, `center`, `end`) |
+| `scroll` | Exactly one child in `children`, optional `follow` |
+| `label`, `text` | `text`, optional `align` |
+| `button` | `text`, optional `submit` naming an input node |
+| `input` | Optional `placeholder`. Submitted text arrives in `settings_ui_submit` |
+| `image` | `asset_id`, `width`, `height`, optional `fit` (`contain`, `cover`, `stretch`) |
+| `canvas` | `width`, `height`, optional `background` and `primitives` |
+
+Every type accepts `width`, `height`, `grow`, `tone`, `visible`, `enabled`,
+and `notify_input`. Tones are `plain`, `muted`, `accent`, `primary`, and `title`.
+A canvas accepts up to 512 primitives. Each primitive has a unique `id`, a
+`kind`, `x`, and `y`. Rectangles add `w`, `h`, and `color`. Circles add `radius`
+and `color`. Text adds `text` and `color`. Images add `w`, `h`, and `asset_id`.
+Color strings use HTML hex notation. Declare image IDs through `WorkshopAsset`.
+
+`UpdateControl` accepts the applicable fields from `text`, `placeholder`,
+`visible`, `enabled`, `align`, `tone`, `asset_id`, `fit`, `primitives`, and
+`background`. Use `RegisterPage` again to change tree structure or geometry.
+Settings UI registrations share a limit of 16 entries per Mod and 64 across
+running Mods. IDs belong to their owner. Remove an entry with `Remove`.
 
 ## Animated desktop pets
 
