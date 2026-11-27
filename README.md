@@ -2,20 +2,96 @@
 
 The C# author kit for Jiahao, maintained by OddLemonStudio.
 
-This preview lets authors change one rule in the offline Blackjack practice table. Implement `IBlackjackRulesMod` and return a `BlackjackRules` value with your preferred dealer behavior on soft 17. The game reads the rule at the start of each round.
+This local preview supports C# game modes, pages, images and audio, community
+inventory and shops, practice tables, tasks, windows and package dependencies.
+Authors can add pages inside supported game windows, activate their own animated
+desktop pet and patch supported host methods through versioned JSON contracts.
+The [host API reference](host-api.md) documents the request operations and events.
+Use a compatible Jiahao build that includes this host API. Public SDK source
+availability and a Steam game update are separate delivery steps.
 
 ## Build
 
 Install the .NET 8 SDK or a newer .NET SDK with .NET 8 targeting support. From the repository root, run:
 
 ```sh
-dotnet build examples/managed-blackjack/Soft17Mod.csproj -c Release
+dotnet build examples/managed-community-counter/CommunityCounterMod.csproj -c Release
 ```
 
-The build produces the SDK at `sdk/bin/Release/net8.0/Jiahao.ModSdk.dll` and the example plugin at `examples/managed-blackjack/bin/Release/net8.0/Jiahao.Example.Soft17Mod.dll`.
+The build produces `sdk/bin/Release/net8.0/Jiahao.ModSdk.dll` and
+`examples/managed-community-counter/bin/Release/net8.0/Jiahao.Example.CommunityCounterMod.dll`.
 
 For a new mod, copy the example project or reference `Jiahao.ModSdk.dll` from a .NET 8 class library. The game supplies the SDK assembly at runtime. Package the compiled plugin DLL on its own.
 
-## Example
+## Examples
 
-The [Soft 17 example](examples/managed-blackjack/README.md) shows the plugin contract and how to try it with a compatible Jiahao development build. This preview uses explicit local loading of trusted code.
+| Example | What it demonstrates |
+| --- | --- |
+| [Community counter](examples/managed-community-counter/README.md) | Register a collectible and shop offer, buy it, open an independent inventory window |
+| [Official panel](examples/managed-official-panel/README.md) | Add a page with C# buttons and text input to the built-in inventory window |
+| [Animated pet](examples/managed-animated-pet/README.md) | Embed author PNG frames, register idle and action animations, activate and restore the desktop pet |
+| [Method patches](examples/managed-method-patches/README.md) | Apply before, replace and after patches to supported versioned host methods |
+| [Texture gallery](examples/managed-texture-gallery/README.md) | Three pages, an author-provided embedded PNG, canvas placement and durable marks |
+| [Dice game](examples/managed-dice-game/README.md) | Input, deterministic logic, timers, canvas, score and saved best result |
+| [AI chat](examples/managed-ai-chat/README.md) | Host-mediated AI connection, transcript and result callbacks |
+| [Focus reward](examples/managed-focus-reward/README.md) | React to completed focus sessions |
+| [Night Shift](examples/managed-night-shift/README.md) | Supply and work policies in an isolated community world |
+| [Soft 17](examples/managed-blackjack/README.md) | Change the offline Blackjack dealer rule |
+
+Build other examples by choosing their `.csproj`. The texture gallery requires
+your PNG through `-p:WorkshopTexture=/absolute/path/to/your.png`. The animated pet
+requires your two same-size PNG frames through `PetIdleFrame` and `PetStepFrame`.
+
+## Load a Workshop Mod
+
+Select a DLL you trust and compute the SHA-256 of that exact file. On macOS, a
+compatible exported app accepts these arguments.
+
+```sh
+plugin="$PWD/examples/managed-community-counter/bin/Release/net8.0/Jiahao.Example.CommunityCounterMod.dll"
+digest="$(shasum -a 256 "$plugin" | cut -d ' ' -f1)"
+open -n /absolute/path/to/Jiahao.app --args -- --trusted-workshop-mods \
+  "--workshop-plugin=$plugin" "--workshop-sha256=$digest"
+```
+
+On Windows, launch the compatible game executable with the same arguments after
+`--`. Repeat the plugin and hash pair for each selected Mod. Open the mode from
+the game's Play menu. `--no-trusted-code` provides recovery with local code
+disabled. Rebuilding a DLL requires its updated hash. Night Shift and the
+Blackjack lab use their own documented launch flags.
+
+Trusted C# runs with the game's process privileges. The host owns the SDK
+assembly, validates operation values and keeps Mod service state in community
+saves. Package dependency declarations order approved Mods. Each plugin remains
+a standalone DLL with the shared SDK supplied by the game.
+
+## Package for Steam Workshop
+
+Use Python 3 to package your standalone DLL and preview image into a new output
+directory. A preview can be PNG, JPEG, WebP or GIF and contain up to 1 MiB. The
+DLL can contain up to 4 MiB, including its embedded resources.
+
+```sh
+python3 package_workshop.py \
+  --dll examples/managed-community-counter/bin/Release/net8.0/Jiahao.Example.CommunityCounterMod.dll \
+  --preview /absolute/path/to/preview.png \
+  --id community_counter --title "Community counter" \
+  --output /absolute/path/to/new-package
+```
+
+The output contains `manifest.json`, `content/plugin.dll` and the preview image.
+The manifest records the exact byte sizes and SHA-256 values. Submit the package
+through the compatible game's Workshop authoring flow. After subscribing and
+downloading, approve the published item and its DLL hash explicitly.
+
+```sh
+open -n /absolute/path/to/Jiahao.app --args -- --trusted-workshop-mods \
+  "--workshop-item=<published_id>" "--workshop-sha256=<dll_sha256>"
+```
+
+Replace both placeholders with the published numeric item ID and the SHA-256 of
+the packaged `content/plugin.dll`. A downloaded update must match its newly
+approved hash before its code can run. Repeat each item and hash pair for
+additional Mods. Use `--no-trusted-code` to recover with code loading disabled.
+The packager creates local files. Source publication and the Steam game build
+that consumes them each have their own rollout status.

@@ -1,25 +1,47 @@
-# Blackjack soft 17 example
+# Trusted local Blackjack mod example
 
-`Soft17Mod` makes the dealer hit a soft 17, a hand such as ace and six. The default practice table stands on soft 17.
+This P0 example compiles outside the game assembly and changes the existing
+Blackjack dealer rule to hit on soft 17. It references only the public SDK and
+.NET, without Godot or game implementation types.
 
-Build the project from the repository root:
+From the repository root:
 
 ```sh
 dotnet build examples/managed-blackjack/Soft17Mod.csproj -c Release
 ```
 
-A plugin DLL can be up to 4 MiB and must contain exactly one public, concrete `IBlackjackRulesMod` implementation with a public parameterless constructor. The loader accepts a standalone DLL. The host provides the shared SDK assembly.
+The plugin is `examples/managed-blackjack/bin/Release/net8.0/Jiahao.Example.Soft17Mod.dll`.
+The author SDK is `sdk/bin/Release/net8.0/Jiahao.ModSdk.dll`. Authors can copy
+that SDK to an independent project and replace the sample's `ProjectReference`
+with an ordinary assembly `Reference` and `HintPath` to the copied SDK. Do not
+bundle a private SDK version with the plugin: the host supplies the shared SDK.
 
-## Try the example on macOS
+A plugin DLL must contain exactly one public, concrete `IBlackjackRulesMod`
+implementation with a public parameterless constructor. Return a `BlackjackRules`
+snapshot from `GetBlackjackRules()`. The game freezes the decision for each round.
+The P0 loader accepts one standalone DLL up to 4 MiB and does not probe its folder
+for extra dependencies.
 
-Use a compatible Jiahao development build with the trusted Blackjack practice table. From the SDK repository root, replace the application path with the location of that build.
+Only explicitly trusted local DLLs may be enabled, using an absolute file path
+and the exact SHA-256 of those bytes. Recompiling requires approving the new hash.
+The loader hashes and loads the same byte buffer. An empty or mismatched hash
+prevents loading. A valid hash identifies bytes; it does not establish safety.
+
+Managed mods execute with the game's process privileges and can access files,
+network, native APIs, or terminate or block the process. This is not a sandbox.
+There is no Workshop download or automatic activation in this P0.
+
+## Run the offline table
+
+Build the sample, then compute the digest from its DLL. On macOS, use the entry
+point of a matching exported app:
 
 ```sh
 plugin="$PWD/examples/managed-blackjack/bin/Release/net8.0/Jiahao.Example.Soft17Mod.dll"
 digest="$(shasum -a 256 "$plugin" | cut -d ' ' -f1)"
-open -n /path/to/Jiahao.app --args -- --trusted-blackjack-lab "--plugin=$plugin" "--sha256=$digest" --seed=819
+open -n /absolute/path/to/Jiahao.app --args -- --trusted-blackjack-lab "--plugin=$plugin" "--sha256=$digest" --seed=819
 ```
 
-Stand on the first hand. With the plugin enabled, the dealer draws to 22. Add `--no-trusted-code` for a run with the default rules, where the dealer stands at 17.
-
-Plugin code runs with the game's process privileges. Load code you trust. The SHA-256 identifies the exact DLL you chose and must be recalculated after rebuilding.
+With seed 819, stand on the first hand. The S17 game ends at dealer 17 (loss).
+The H17 game draws to dealer 22 (win). Add `--no-trusted-code` to rerun the
+same table with default rules while disregarding the plugin selection.

@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <AssemblyName>Jiahao.Example.AnimatedPetMod</AssemblyName>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../sdk/Jiahao.ModSdk.csproj" />
+    <EmbeddedResource Include="$(PetIdleFrame)" LogicalName="AuthorPet.idle.png" />
+    <EmbeddedResource Include="$(PetStepFrame)" LogicalName="AuthorPet.step.png" />
+  </ItemGroup>
+  <Target Name="RequireAuthorFrames" BeforeTargets="PrepareForBuild">
+    <Error Condition="!Exists('$(PetIdleFrame)') Or !Exists('$(PetStepFrame)')" Text="Supply PetIdleFrame and PetStepFrame paths to two author PNG frames with matching dimensions." />
+  </Target>
+</Project>

@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <AssemblyName>Jiahao.Example.TextureGalleryMod</AssemblyName>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../sdk/Jiahao.ModSdk.csproj" />
+    <EmbeddedResource Include="$(WorkshopTexture)" LogicalName="TextureGallery.cover.png" Condition="'$(WorkshopTexture)' != ''" />
+  </ItemGroup>
+  <Target Name="RequireAuthorTexture" BeforeTargets="PrepareForBuild">
+    <Error Condition="'$(WorkshopTexture)' == '' or !Exists('$(WorkshopTexture)')" Text="Set WorkshopTexture to the path of a PNG image to embed." />
+  </Target>
+</Project>
