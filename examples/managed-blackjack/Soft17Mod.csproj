@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <AssemblyName>Jiahao.Example.Soft17Mod</AssemblyName>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- A published author kit can replace this with a Reference to Jiahao.ModSdk.dll. -->
+    <ProjectReference Include="../../sdk/Jiahao.ModSdk.csproj" />
+  </ItemGroup>
+</Project>
