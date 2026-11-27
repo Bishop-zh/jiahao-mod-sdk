@@ -187,7 +187,7 @@ letters, digits, `_`, `-`, `.`, or `:`, with no consecutive dots.
 | `window.list` | Empty | `windows`, sorted by ID |
 | `desktop.geometry` | `id` | Window snapshot |
 | `desktop.set_geometry` | `id`, optional `x`, `y`, `width`, `height` | Snapshot containing the actual constrained geometry |
-| `menu.register` | `id`, `label`, `enabled=true` | `id` |
+| `menu.register` | `id`, `label`, `enabled=true`, `target="private"` | `id` |
 | `menu.unregister` | `id` | `id` |
 | `menu.list` | Empty | `actions`, sorted by ID, containing `id`, `label`, `enabled` |
 | `menu.open` | Empty | `actions`, also opens the Mod's action popup |
@@ -206,6 +206,43 @@ Declare `window_action`, `window_closed` and `menu_action` to receive UI events.
 A window action supplies `window_id`, `action_id`. A menu action supplies
 `action_id`. Closing supplies `window_id` and `reason`, either `requested` or
 `dismissed`. Disable/unload cleanup withdraws ownership and invalidates controls.
+
+
+On SDK 1.3, a single registered menu action also accepts `target`. The default
+`private` target uses the Mod's popup. `main` and `play` add the action to the
+pet's main right-click menu and play page. They deliver `menu_action`.
+
+<a id="menu-trees"></a>
+
+### Menu trees and submenus
+
+`WorkshopMenu` creates actions and submenus from a tree. Declare `host` and
+subscribe to `host_result` and `menu_action`. Register during `mod_loaded` or
+`mode_start`. The host controls menu presentation and scale.
+
+| Operation | Arguments | Successful data |
+| --- | --- | --- |
+| `menu.anchors` | Empty | `anchors`, the available target IDs |
+| `menu.register_tree` | `id`, `target="main"`, `items` | `id` |
+| `menu.unregister_tree` | `id` | `id` |
+
+The targets are `main`, `play`, `hoho`, `time`, `notes`, `life`, `money`, and
+`sound`. They identify the pet's main, play, HOHO card games, time, notes, life,
+money, and sound right-click pages. `WorkshopMenu.ListAnchors` discovers the
+current host's targets.
+
+Each node has `id`, `label`, and optional `enabled=true`. A nonempty `children`
+array makes it a submenu. Otherwise, it is an action. IDs are unique within a
+tree. Each tree allows 64 nodes and four levels. A Mod may register 16 trees.
+Labels occupy at most 128 UTF-8 bytes.
+
+Calling `WorkshopMenu.Register` with the same menu ID replaces the whole tree
+atomically. Selecting an enabled leaf sends `menu_action` to its owner with
+`menu_id` and `action_id`. A disabled ancestor disables its descendants.
+Disabling the Mod removes its trees and invalidates their previous callbacks.
+
+The [Desktop Chess Club example](examples/managed-desktop-club/README.md) adds
+an HOHO submenu and shares its C# action logic with a pet quick button.
 
 ## Characters, dialogue, actions, tasks and challenges
 
@@ -502,6 +539,69 @@ from 16 to 10000 milliseconds per frame, with a 120-second clip limit.
 A Mod can register four pets and eight actions per pet, with a 16-million
 decoded-pixel budget across its pets. Mode close and Mod disable restore the
 original character selection. Register again when a new session loads.
+
+<a id="desktop-pet-ui"></a>
+
+## Desktop pet buttons, status panel, and nameplate
+
+SDK 1.3 provides `WorkshopPetUi` to register quick buttons, status rows, and the
+hover nameplate through one API. Declare `host` and subscribe to `host_result`.
+Declare `images` for embedded art, whose IDs come from `WorkshopAsset`. Register
+again during `mod_loaded` or `mode_start` for each new session.
+
+| Operation | Arguments | Successful data |
+| --- | --- | --- |
+| `pet_ui.register` | `surface`, `id`, `spec` | `surface`, `id`, `generation` |
+| `pet_ui.unregister` | `surface`, `id` | `surface`, `id` |
+| `pet_ui.list` | Optional `offset` | Owner-scoped `entries`, `total`, `next_offset` |
+| `pet_ui.snapshot` | Empty | `current_haoyi`, `dollars_tenths`, `rank`, `rank_title`, `reward_countdown` |
+
+| Surface | Spec and purpose |
+| --- | --- |
+| `quick_button` | Required `label`. Optional `tooltip`, `icon_asset`, `action_id`, and `enabled`. `action_id` defaults to the entry `id`, and `enabled` defaults to `true`. |
+| `quick_button` with `target` | Changes an existing ordinary official button's presentation. Specify `target` and at least one of `tooltip` or `icon_asset`. The host controls its original action and enabled state. |
+| `status_row` | Required `label` and `value`. Optional `icon_asset` and `accent`. Adds a display-only row to the status panel. |
+| `nameplate` | At least one of `subtitle`, `title`, `logo_asset`, `background_asset`, or `accent`. `character_id` scopes it to the same Mod's active pet. A custom `title` requires `character_id`. The official rank remains visible. |
+
+Official button targets are `dialogue`, `rain`, `sandevistan`,
+`military_sandevistan`, `wulianghaozhu_domain`, and `fumo_yuhaozi_domain`.
+The host handles locking, unlocking, and official button actions. A custom
+button without an image uses the host's Workshop icon. Without a tooltip, it
+uses its `label`. Buttons follow the official quick-button visibility setting,
+actor lock, and display scale. More than eight custom buttons use fixed-layout
+pagination.
+
+Pressing an enabled custom button sends `pet_ui_action` to its owner with
+`surface`, `id`, `action_id`, and `generation`. Labels, values, titles, and
+subtitles allow 64 characters. Tooltips allow 160 characters. All are single
+line. Accents accept `#RRGGBB` or `#RRGGBBAA`. The host validates embedded image
+formats, dimensions, and decoded-pixel budgets. Failed updates retain the
+previous entry.
+
+IDs belong to their Mod and have separate namespaces for each surface.
+Registering the same surface and ID updates the entry and returns a new
+`generation`. `pet_ui.list` returns up to eight entries per page and may return
+fewer for long definitions. Follow `next_offset` until it is `-1`.
+
+A Mod may register 16 entries, with at most one nameplate. Running Mods share a
+limit of 64 entries and six additional status rows. New status rows return
+`status_row_quota` when full, while existing rows can still be updated. UI art
+shares an 8 Mi decoded-pixel budget per Mod.
+
+A nameplate with `character_id` appears only while its owner's matching SDK pet
+is active and takes priority over a shared nameplate. Shared nameplates and
+styles competing for an official button resolve by stable owner and entry ID
+order. Disabling a Mod or closing its game mode removes its entries, restores
+official presentation, and rejects stale clicks. An ordinary official character
+uses its official rank plate when no custom style applies.
+
+`pet_ui.snapshot` reads official player state. Dollar amounts use tenths.
+`reward_countdown` contains `haoyi_seconds_remaining`, `haoyi_reward`,
+`dollars_seconds_remaining`, and `dollars_reward_tenths`. A Mod may use these
+snapshots to present its own status.
+
+The [Desktop Chess Club example](examples/managed-desktop-club/README.md)
+registers and updates menus, shortcuts, a status row, and a head badge.
 
 ## Host method patches
 

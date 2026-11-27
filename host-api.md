@@ -134,7 +134,7 @@ public sealed class CommunityExample : IWorkshopMod
 | `window.list` | 空 | `windows`，按 ID 排序 |
 | `desktop.geometry` | `id` | 窗口快照 |
 | `desktop.set_geometry` | `id`，可选 `x`、`y`、`width`、`height` | 包含实际受约束几何信息的快照 |
-| `menu.register` | `id`、`label`、`enabled=true` | `id` |
+| `menu.register` | `id`、`label`、`enabled=true`、`target="private"` | `id` |
 | `menu.unregister` | `id` | `id` |
 | `menu.list` | 空 | `actions`，按 ID 排序，包含 `id`、`label`、`enabled` |
 | `menu.open` | 空 | `actions`，同时打开该 Mod 的动作弹出菜单 |
@@ -143,6 +143,28 @@ public sealed class CommunityExample : IWorkshopMod
 快照包含 `id`、`title`、`visible`、`x`、`y`、`width` 和 `height`。几何信息使用桌面像素。输入必须是绝对值不超过 100000 的整数，尺寸必须为正值。宿主会将结果约束到显示器可用区域和缩放后的最小尺寸。几何变更保留设计内容布局，并继续使用宿主管理的缩放。
 
 声明 `window_action`、`window_closed` 和 `menu_action` 以接收 UI 事件。窗口动作提供 `window_id`、`action_id`，菜单动作提供 `action_id`。窗口关闭提供 `window_id` 和 `reason`，原因为 `requested` 或 `dismissed`。停用或卸载时，宿主回收归属并使控件失效。
+
+SDK 1.3 的单项菜单注册还支持 `target`。`private` 为默认值，显示在 Mod 自己的弹出菜单；`main` 和 `play` 分别加入桌宠右键菜单首页及玩法页。点击后均使用 `menu_action`。
+
+<a id="menu-trees"></a>
+
+### 菜单树与子菜单
+
+`WorkshopMenu` 根据一棵菜单树创建动作项和子菜单。声明 `host` 能力，并订阅 `host_result` 和 `menu_action`。在 `mod_loaded` 或 `mode_start` 中注册，菜单显示与缩放由宿主处理。
+
+| 操作 | 参数 | 成功返回的数据 |
+| --- | --- | --- |
+| `menu.anchors` | 空 | `anchors`，可用的注册目标 ID |
+| `menu.register_tree` | `id`、`target="main"`、`items` | `id` |
+| `menu.unregister_tree` | `id` | `id` |
+
+`target` 可选择 `main`、`play`、`hoho`、`time`、`notes`、`life`、`money` 或 `sound`，对应桌宠右键菜单的首页、玩法、HOHO 棋牌、时间、便签、生活、金钱和声音分区。通过 `WorkshopMenu.ListAnchors` 查询当前宿主支持的目标。
+
+每个节点包含 `id`、`label` 和可选的 `enabled=true`。节点有非空 `children` 数组时表示子菜单，否则表示动作。树中节点 ID 必须唯一，每棵树最多 64 个节点和四层，每个 Mod 最多注册 16 棵树。菜单名称最多占 128 个 UTF-8 字节。
+
+`WorkshopMenu.Register` 使用相同菜单 ID 重新注册时，会原子替换整棵树。玩家点击可用的叶子动作后，宿主向该 Mod 发送 `menu_action`，字段包含 `menu_id` 和 `action_id`。禁用的父级同时禁用其后代。停用 Mod 会移除菜单树，并使之前的动作回调失效。
+
+[棋社桌面助手示例](examples/managed-desktop-club/README.md)演示在 HOHO 分区添加子菜单，并和桌宠快捷按钮共用 C# 动作逻辑。
 
 <a id="characters-dialogue-actions-tasks-and-challenges"></a>
 
@@ -336,6 +358,40 @@ WorkshopSettingsUi.RegisterPage("redraw-display", "my_display", "显示与语言
 | `pet.unregister` | `id` | `id`，该桌宠处于活动状态时恢复宿主角色 |
 
 声明 `host`、`images` 和 `pet`，并通过 `WorkshopAsset` 内嵌帧图。`idle` 格式为 `{frames,durations_ms}`，`actions` 中的每一项在相同结构上增加 `id`。`frames` 包含内嵌资源 ID。待机片段循环播放，动作结束后返回待机。每个片段最多包含 16 张尺寸相同的帧图，每帧时长范围为 16–10000 毫秒，片段总时长上限为 120 秒。每个 Mod 最多注册四个桌宠，每个桌宠最多八个动作，所有桌宠共用 1600 万解码像素预算。关闭模式或停用 Mod 后恢复原角色选择。新会话加载时需要重新注册。
+
+<a id="desktop-pet-ui"></a>
+
+## 桌宠快捷按钮、状态面板和名牌
+
+SDK 1.3 的 `WorkshopPetUi` 使用同一套注册入口扩展桌宠旁的快捷按钮、状态面板和悬停名牌。声明 `host`，订阅 `host_result`。使用内嵌图片时再声明 `images`，图片 ID 来自 `WorkshopAsset`。新会话在 `mod_loaded` 或 `mode_start` 中重新注册。
+
+| 操作 | 参数 | 成功返回的数据 |
+| --- | --- | --- |
+| `pet_ui.register` | `surface`、`id`、`spec` | `surface`、`id`、`generation` |
+| `pet_ui.unregister` | `surface`、`id` | `surface`、`id` |
+| `pet_ui.list` | 可选 `offset` | 当前 Mod 的 `entries`、`total`、`next_offset` |
+| `pet_ui.snapshot` | 空 | `current_haoyi`、`dollars_tenths`、`rank`、`rank_title`、`reward_countdown` |
+
+| `surface` | `spec` 字段与用途 |
+| --- | --- |
+| `quick_button` | 必填 `label`，可选 `tooltip`、`icon_asset`、`action_id` 和 `enabled`。`action_id` 默认等于条目 `id`，`enabled` 默认 `true`。 |
+| 带 `target` 的 `quick_button` | 修改已有普通官方按钮的外观。指定 `target`，并提供 `tooltip` 或 `icon_asset` 中的至少一项。官方动作和启用状态继续由宿主处理。 |
+| `status_row` | 必填 `label`、`value`，可选 `icon_asset` 和 `accent`，向状态面板追加只展示的状态行。 |
+| `nameplate` | 提供 `subtitle`、`title`、`logo_asset`、`background_asset`、`accent` 中的至少一项。可用 `character_id` 限定该 Mod 自己的桌宠。自定义 `title` 必须同时提供 `character_id`，官方豪格仍会显示。 |
+
+官方按钮目标为 `dialogue`、`rain`、`sandevistan`、`military_sandevistan`、`wulianghaozhu_domain` 和 `fumo_yuhaozi_domain`。宿主保留锁定、解锁及原按钮的动作处理。自定义按钮省略图片时使用宿主的默认工坊图标，省略提示时使用 `label`。按钮服从官方快捷按钮显隐设置、锁定状态和统一缩放。超过八个自定义按钮时使用固定布局分页。
+
+玩家点击可用的自定义按钮后，宿主向所属 Mod 发送 `pet_ui_action`，字段包含 `surface`、`id`、`action_id` 和 `generation`。标签、值、称号、副标题最多 64 个字符，提示最多 160 个字符，均为单行文字。强调色使用 `#RRGGBB` 或 `#RRGGBBAA`。宿主校验内嵌图片格式、尺寸及解码预算，失败的注册更新保留之前的条目。
+
+条目 ID 归属于各自的 Mod，并在不同 `surface` 中独立。使用相同 `surface` 和 `id` 重新注册可更新内容，并取得新的 `generation`。`pet_ui.list` 每页最多八项，内容较长时可能更少，继续使用返回的 `next_offset`，直到 `-1`。
+
+每个 Mod 最多注册 16 个条目，其中最多一块名牌，全部运行中的 Mod 合计最多 64 个条目、六条额外状态行。状态行已满时，新条目返回 `status_row_quota`，已有条目仍可更新。每个 Mod 的 UI 图片共用 8 Mi 解码像素预算。
+
+带 `character_id` 的名牌仅在所属 Mod 的匹配桌宠启用时显示，并优先于通用名牌。多个通用名牌或多个官方按钮外观发生冲突时，按所属 Mod ID 和注册条目 ID 的稳定顺序选择。停用 Mod 或关闭其玩法后，宿主移除条目、恢复官方外观，并拒绝过期的点击。普通官方角色缺少自定义名牌时继续显示官方豪格名牌。
+
+`pet_ui.snapshot` 只读正式玩家状态。刀乐以十分之一为单位。`reward_countdown` 包含 `haoyi_seconds_remaining`、`haoyi_reward`、`dollars_seconds_remaining` 和 `dollars_reward_tenths`。Mod 可用这些快照构建自己的状态展示。
+
+[棋社桌面助手示例](examples/managed-desktop-club/README.md)包含菜单、快捷按钮、状态行和头顶标记的完整注册及更新逻辑。
 
 <a id="host-method-patches"></a>
 

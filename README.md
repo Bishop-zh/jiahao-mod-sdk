@@ -6,6 +6,8 @@
 
 这个预览版支持用 C# 创建玩法、页面、图片和音频，也能接入社区背包和商店、练习桌、任务、窗口与包依赖。开发者可以给支持扩展的官方窗口添加分页、启用自己的动画桌宠，并通过带版本的 JSON 接口修改开放的宿主方法。
 
+`WorkshopMenu` 可向桌宠右键菜单的八个分区添加菜单树。`WorkshopPetUi` 可注册桌宠快捷按钮、状态行和头顶名牌，并在停用 Mod 时恢复官方展示。
+
 `WorkshopSettingsUi` 支持在设置窗口添加持久化设置、设计页和区块，修改官方控件或替换整个页面。请求与事件详见[宿主 API 文档](host-api.md)。运行 Mod 需要包含对应接口的嘉豪版本，Steam 游戏版本按独立流程发布。
 
 ## 构建
@@ -27,6 +29,7 @@ dotnet build examples/managed-community-counter/CommunityCounterMod.csproj -c Re
 
 | 示例 | 演示内容 |
 | --- | --- |
+| [棋社桌面助手](examples/managed-desktop-club/README.md) | 注册 HOHO 子菜单、桌宠快捷按钮、状态行和头顶徽记，共用 C# 动作并在停用时清理 |
 | [棋社助手](examples/managed-chess-club/README.md) | 保存设置、创建带内嵌图片和画布的设计工作台、修改官方按钮、重绘显示页并在停用时恢复 |
 | [社区售货台](examples/managed-community-counter/README.md) | 注册收藏品和商店商品，购买后在独立背包窗口查看 |
 | [背包社区页](examples/managed-official-panel/README.md) | 给官方背包窗口添加带按钮和文字输入的 C# 分页 |

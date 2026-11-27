@@ -8,6 +8,10 @@ This local preview supports C# game modes, pages, images and audio, community
 inventory and shops, practice tables, tasks, windows and package dependencies.
 Authors can add pages inside supported game windows, activate their own animated
 desktop pet and patch supported host methods through versioned JSON contracts.
+`WorkshopMenu` adds menu trees to eight pet right-click sections.
+`WorkshopPetUi` registers pet quick buttons, status rows, and hover nameplates,
+with official presentation restored when the Mod is disabled.
+
 `WorkshopSettingsUi` adds persistent settings, design pages, inline sections,
 official control overrides, and full page replacements in the Settings window.
 The [host API reference](host-api.en.md) documents the request operations and events.
@@ -31,6 +35,7 @@ For a new mod, copy the example project or reference `Jiahao.ModSdk.dll` from a 
 
 | Example | What it demonstrates |
 | --- | --- |
+| [Desktop Chess Club](examples/managed-desktop-club/README.md) | HOHO submenu, pet shortcut, status row, and head badge with shared C# actions and disable cleanup |
 | [Chess Club](examples/managed-chess-club/README.md) | Persistent settings, a design workbench with embedded art and canvas, official button overrides, full Display page redraw and disable restoration |
 | [Community counter](examples/managed-community-counter/README.md) | Register a collectible and shop offer, buy it, open an independent inventory window |
 | [Official panel](examples/managed-official-panel/README.md) | Add a page with C# buttons and text input to the built-in inventory window |
