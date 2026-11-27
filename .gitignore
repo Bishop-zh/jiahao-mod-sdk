@@ -1,2 +1,15 @@
 bin/
 obj/
+
+# Agent tooling and workflow directories
+.agents/
+.claude/
+.codex/
+.cursor/
+.gemini/
+.omc/
+.omx/
+.superpower/
+.superpowers/
+superpower/
+superpowers/
