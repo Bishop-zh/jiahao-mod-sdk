@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Package one standalone C# Mod DLL for an explicit Workshop upload."""
+"""将独立 C# Mod DLL 打包，供上传至创意工坊。"""
 
 import argparse
 from contextlib import suppress
@@ -20,7 +20,7 @@ SDK_ID = re.compile(r"[a-z][a-z0-9_-]{0,63}\Z", re.ASCII)
 
 
 class PackageError(ValueError):
-    """An input cannot form a valid managed Mod package."""
+    """输入无法组成有效的托管 Mod 包。"""
 
 
 def _plain_path(value, label):
@@ -70,7 +70,7 @@ def _display_text(value, maximum, label, required, multiline=False):
 
 
 def package_workshop(dll, preview, mod_id, title, output, description=""):
-    """Write a fresh package, preserving the exact validated DLL and preview bytes."""
+    """创建新包，并保留已校验的 DLL 和预览图原始字节。"""
     if not isinstance(mod_id, str) or SDK_ID.fullmatch(mod_id) is None:
         raise PackageError("id must match a lowercase SDK identifier")
     title = _display_text(title, 80, "title", True)
@@ -140,12 +140,12 @@ def package_workshop(dll, preview, mod_id, title, output, description=""):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--dll", required=True, help="Standalone C# plugin DLL")
-    parser.add_argument("--preview", required=True, help="PNG, JPEG, WebP or GIF preview, at most 1 MiB")
-    parser.add_argument("--id", required=True, dest="mod_id", help="Lowercase SDK Mod ID")
-    parser.add_argument("--title", required=True, help="Workshop title, 1 through 80 characters")
-    parser.add_argument("--description", default="", help="Optional description, at most 500 characters")
-    parser.add_argument("--output", required=True, help="New package directory under an existing parent")
+    parser.add_argument("--dll", required=True, help="独立 C# 插件 DLL")
+    parser.add_argument("--preview", required=True, help="PNG、JPEG、WebP 或 GIF 预览图，最大 1 MiB")
+    parser.add_argument("--id", required=True, dest="mod_id", help="小写 SDK Mod ID")
+    parser.add_argument("--title", required=True, help="创意工坊标题，1 至 80 字符")
+    parser.add_argument("--description", default="", help="可选简介，最多 500 字符")
+    parser.add_argument("--output", required=True, help="已有父目录下用于存放包的新目录")
     arguments = parser.parse_args(argv)
     try:
         package_workshop(arguments.dll, arguments.preview, arguments.mod_id,

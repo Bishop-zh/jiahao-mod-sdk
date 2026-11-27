@@ -1,18 +1,15 @@
-# C# host API reference
+# C# 宿主 API 参考
 
-This guide describes the current local trusted C# author API. Compile against
-`Jiahao.ModSdk`, select the resulting DLL explicitly, and pin its SHA-256 when
-starting the game. Trusted code executes with the game's process privileges.
-The host supplies the operations below through validated requests.
+简体中文 · [English](host-api.en.md)
 
-## Requests and results
+本指南介绍当前本地可信 C# 作者 API。使用 `Jiahao.ModSdk` 编译 Mod，启动游戏时显式选择生成的 DLL，并固定批准该文件的 SHA-256。可信代码以游戏进程权限执行。宿主通过经过校验的请求提供下列操作。
 
-Declare the `host` capability and the `host_result` event in `Describe()`.
-Return `WorkshopHost.Request(requestId, operation, arguments)` from `OnEvent()`.
-The host executes queued requests on a later frame and sends `host_result`.
-`WorkshopHost.TryReadResult()` yields `RequestId`, `Operation`, `Ok`, `Error`,
-and `Data`, a detached `JsonElement` object. A failed request has an error code
-and an empty data object. Property names in request records use snake_case.
+<a id="requests-and-results"></a>
+
+## 请求与结果
+
+在 `Describe()` 中声明 `host` 能力和 `host_result` 事件。从 `OnEvent()` 返回 `WorkshopHost.Request(requestId, operation, arguments)`。宿主在后续帧执行排队请求，再发送 `host_result`。
+`WorkshopHost.TryReadResult()` 提供 `RequestId`、`Operation`、`Ok`、`Error` 和 `Data`，其中 `Data` 是独立的 `JsonElement` 对象。请求失败时返回错误码和空数据对象。请求记录的属性名使用 snake_case。
 
 ```csharp
 using System;
@@ -22,7 +19,7 @@ using Jiahao.ModSdk;
 public sealed class CommunityExample : IWorkshopMod
 {
     public WorkshopModDefinition Describe() => new(
-        "community_example", "Community example", "An author-owned inventory", true,
+        "community_example", "社区示例", "由 Mod 管理的背包", true,
         new[] { "mode_start", "mode_select", "host_result" }, new[] { "host" });
 
     public IReadOnlyList<WorkshopCommand> OnEvent(WorkshopEvent ev)
@@ -30,7 +27,7 @@ public sealed class CommunityExample : IWorkshopMod
         if (ev.Name == "mode_start")
             return new[]
             {
-                new WorkshopCommand("mode_title", Value: "Community example"),
+                new WorkshopCommand("mode_title", Value: "社区示例"),
                 WorkshopHost.Request("register_token", "inventory.register",
                     new { Id = "token", Name = "Token", StackLimit = 99 })
             };
@@ -47,286 +44,193 @@ public sealed class CommunityExample : IWorkshopMod
 }
 ```
 
-A request ID is 1–64 ASCII letters, digits, `_` or `-`, beginning with a letter
-or `_`. It must be unique within its event batch. Each batch allows eight host
-requests. Request JSON and result data each have an 8192-byte UTF-8 limit.
-The host processes up to 16 queued entries per frame and 32 requests per Mod
-per second. Excess requests return `host_rate_limited`. A Mod with more than
-16 outstanding queued requests faults with `host_queue_full`. Stopping or disabling a
-Mod withdraws its queued callbacks, windows, menus, activities and practice tables.
-To settle a transaction when a mode ends, send the request and wait for its
-`host_result` before returning `mode_end`.
+请求 ID 长度为 1–64，只能包含 ASCII 字母、数字、`_` 或 `-`，并以字母或 `_` 开头。同一事件批次中的请求 ID 必须唯一。每批最多允许八个宿主请求。请求 JSON 和结果数据各有 8192 字节的 UTF-8 上限。宿主每帧最多处理 16 个排队条目，每个 Mod 每秒最多执行 32 个请求。超出的请求返回 `host_rate_limited`。一个 Mod 的未完成排队请求超过 16 个时，会以 `host_queue_full` 进入故障状态。停止或停用 Mod 时，宿主撤销其排队回调、窗口、菜单、活动和练习牌桌。若模式结束前需要结算事务，应先发送请求并等待对应的 `host_result`，再返回 `mode_end`。
 
-Tables below list required keys directly. `key=value` gives an optional key and
-its default. Send `{}` for operations whose arguments are empty. Integer fields
-accept finite whole JSON numbers within the stated range. Unknown operations
-return `unsupported_operation`. Domain validation can return a more specific
-error, including unavailable resources, invalid IDs or a failed transaction.
+下表直接列出必填键，`key=value` 表示可选键及其默认值。无参数操作传入 `{}`。整数字段接受规定范围内有限且为整数的 JSON 数字。未知操作返回 `unsupported_operation`。各领域校验还可能返回更具体的错误，例如资源不可用、ID 无效或事务失败。
 
-## Discovery, inspection and settings
+<a id="discovery-inspection-and-settings"></a>
 
-| Operation | Arguments | Successful data |
+## 能力发现、检查与设置
+
+| 操作 | 参数 | 成功数据 |
 | --- | --- | --- |
-| `mod.operations` | Empty | `operations`, sorted supported operation names |
-| `mod.validate_request` | `operation` | `operation`, `supported`. Checks operation availability |
-| `mod.inspect` | `id` optional, defaults to this Mod's ID | Public package metadata, `enabled`, `availability` and dependency failure `reason` when blocked |
-| `mod.preview` | `id`, `version="1.0.0"`, `api_version="1.0.0"`, `dependencies=[]` using the fields described below | Candidate `status` (`status` and `error` fields), `ordered_ids` and `diagnostics` for the proposed selection. Uses the active selection and does not load code or change activation |
-| `host.environment` | Empty | `api_version`, `locale`, `interface_scale`, `platform` |
-| `metrics.snapshot` | Empty | `requests`, `failures`, `last_duration_us` for this Mod, measured before this request |
-| `settings.register` | `id`, `label`, `type`, `default` | Setting snapshot with `id`, `label`, `type`, `default`, `value` |
-| `settings.list` | `offset=0` | `settings` (up to 8, sorted by ID), `total`, `next_offset` (`-1` at the end) |
-| `settings.get` | `id` | Setting snapshot |
-| `settings.set` | `id`, `value` | Updated setting snapshot |
-| `settings.reset` | `id` | Setting snapshot using its default |
+| `mod.operations` | 空 | `operations`，按名称排序的受支持操作 |
+| `mod.validate_request` | `operation` | `operation`、`supported`，检查操作是否可用 |
+| `mod.inspect` | 可选 `id`，默认当前 Mod 的 ID | 公开包元数据、`enabled`、`availability`，依赖阻塞时提供失败 `reason` |
+| `mod.preview` | `id`、`version="1.0.0"`、`api_version="1.0.0"`、`dependencies=[]`，依赖字段见下文 | 候选 `status`（包含 `status` 和 `error` 字段）、`ordered_ids` 和 `diagnostics`。基于当前选择预检，不加载代码或更改启用状态 |
+| `host.environment` | 空 | `api_version`、`locale`、`interface_scale`、`platform` |
+| `metrics.snapshot` | 空 | 当前 Mod 的 `requests`、`failures`、`last_duration_us`，统计截至本次请求执行前 |
+| `settings.register` | `id`、`label`、`type`、`default` | 设置快照，包含 `id`、`label`、`type`、`default`、`value` |
+| `settings.list` | `offset=0` | `settings`（按 ID 排序，最多八项）、`total`、`next_offset`（末页为 `-1`） |
+| `settings.get` | `id` | 设置快照 |
+| `settings.set` | `id`、`value` | 更新后的设置快照 |
+| `settings.reset` | `id` | 恢复默认值后的设置快照 |
 
-Settings are local to the Mod. Register up to 16 settings per running Mod.
-Labels contain at most 96 characters. Types are `bool`, `int` and `text`.
-Integer values range from -2147483647 through 2147483647. The JSON encoding of
-a text value occupies at most 256 UTF-8 bytes. Values persist, while definitions
-are declared again when the Mod loads. Render the setting controls in your own
-page or window using these operations, or attach them to the built-in Settings
-window with `WorkshopSettingsUi`.
+设置归属于各自的 Mod。每个运行中的 Mod 最多注册 16 项设置。标签最多 96 个字符，类型为 `bool`、`int` 或 `text`。整数范围为 -2147483647 至 2147483647。文本值的 JSON 编码最多占 256 个 UTF-8 字节。设置值持久保存，定义需在 Mod 加载时重新声明。可用这些操作在自己的页面或窗口里绘制设置控件，也可以通过 `WorkshopSettingsUi` 接入游戏内置设置窗口。
 
-## Community profile, inventory and commerce
+<a id="community-profile-inventory-and-commerce"></a>
 
-Each Mod has its own durable community profile, item catalog, holdings and
-transaction history. Community cash starts at 1000 tenths. Money amounts ending
-in `_tenths` use tenths of a dollar. Stock prices ending in `_cents` use cents.
-Keep those units when displaying and computing values.
+## 社区档案、背包与交易
 
-Item and offer input IDs are local IDs of 1–64 lower-case ASCII letters, digits,
-`.`, `_` or `-`, beginning with a letter or digit. The host returns a namespaced
-ID such as `sdk:community_example:token`. Continue passing your original local
-ID to request operations. Registering the same definition again is idempotent.
-Changing an existing item or offer definition returns `definition_conflict`.
-Each catalog supports 64 item definitions and 64 offers.
+每个 Mod 拥有独立持久化的社区档案、物品目录、持仓和交易历史。社区初始资金为 1000 个十分之一刀乐。以 `_tenths` 结尾的金额使用十分之一刀乐，以 `_cents` 结尾的股价使用美分。显示和计算时应保留这些单位。
 
-Financial, inventory, gift, wardrobe and work mutations accept an optional
-`request_id`. Supply a stable ID when retrying the same business action.
-Use the same lower-case ID syntax as community item and offer IDs.
-The host namespaces its transaction receipt by Mod, operation and that ID.
-If omitted or empty, the host generates an ID for the transaction. The outer
-`WorkshopHost.Request` ID correlates responses independently.
+物品和商品定义的输入 ID 是本地 ID，长度为 1–64，可包含小写 ASCII 字母、数字、`.`、`_` 或 `-`，并以字母或数字开头。宿主返回带命名空间的 ID，例如 `sdk:community_example:token`。后续请求仍传入原始本地 ID。重复注册同一定义具有幂等性，修改已有物品或商品定义会返回 `definition_conflict`。每个目录最多支持 64 项物品定义和 64 项商品。
 
-| Operation | Arguments | Successful data |
+资金、背包、送礼、换装和工作变更接受可选的 `request_id`。重试同一业务动作时应提供稳定 ID，语法与社区物品和商品的小写 ID 一致。宿主按 Mod、操作和该 ID 划分事务回执。省略或传入空值时，宿主自动生成事务 ID。外层 `WorkshopHost.Request` 的 ID 独立用于关联响应。
+
+| 操作 | 参数 | 成功数据 |
 | --- | --- | --- |
-| `profile.read` | Empty | `dollars_tenths`, `current_haoyi`, `peak_haoyi`, `stock_holdings`, `revision` |
-| `profile.history` | `offset=0` | `records`, total `count`, `net_tenths`, with up to 12 history records |
-| `profile.credit` | `amount_tenths`, `request_id` optional | Transaction result |
-| `profile.spend` | `amount_tenths`, `request_id` optional | Transaction result |
-| `inventory.register` | `id`, `name`, `description=""`, `type="collectible"`, `stack_limit=99`, `haoyi_reward=0` | Namespaced `id`, `local_id` |
-| `inventory.list` | `offset=0` | `items`, `count`, `offset`, `next_offset` |
-| `inventory.grant` | `item_id`, `quantity=1`, `request_id` optional | Transaction result |
-| `inventory.consume` | `item_id`, `quantity=1`, `request_id` optional | Transaction result |
-| `shop.register` | `id`, `item_id`, `price_tenths`, `quantity=1` | Namespaced offer `id`, `local_id` |
-| `shop.list` | `offset=0` | `offers`, `count`, `offset`, `next_offset` |
-| `shop.purchase` | `offer_id`, `quantity=1`, `request_id` optional | Transaction result |
-| `gift.give` | `item_id`, `quantity=1`, `request_id` optional | Transaction result, including community gift rewards |
-| `wardrobe.read` | Empty | `equipped`, a slot-to-namespaced-item map |
-| `wardrobe.equip` | `item_id`, `request_id` optional | Transaction result, using the `outfit` slot |
-| `wardrobe.unequip` | `request_id` optional | Transaction result for the `outfit` slot |
-| `work.status` | Empty | `dollars_tenths`, `cooldown_until`, `now_unix`, `available` |
-| `work.start` | `stake_tenths`, `request_id` optional | Production work settlement result in the community profile |
+| `profile.read` | 空 | `dollars_tenths`、`current_haoyi`、`peak_haoyi`、`stock_holdings`、`revision` |
+| `profile.history` | `offset=0` | `records`、总数 `count`、`net_tenths`，最多 12 条历史记录 |
+| `profile.credit` | `amount_tenths`、可选 `request_id` | 事务结果 |
+| `profile.spend` | `amount_tenths`、可选 `request_id` | 事务结果 |
+| `inventory.register` | `id`、`name`、`description=""`、`type="collectible"`、`stack_limit=99`、`haoyi_reward=0` | 带命名空间的 `id`、`local_id` |
+| `inventory.list` | `offset=0` | `items`、`count`、`offset`、`next_offset` |
+| `inventory.grant` | `item_id`、`quantity=1`、可选 `request_id` | 事务结果 |
+| `inventory.consume` | `item_id`、`quantity=1`、可选 `request_id` | 事务结果 |
+| `shop.register` | `id`、`item_id`、`price_tenths`、`quantity=1` | 带命名空间的商品 `id`、`local_id` |
+| `shop.list` | `offset=0` | `offers`、`count`、`offset`、`next_offset` |
+| `shop.purchase` | `offer_id`、`quantity=1`、可选 `request_id` | 事务结果 |
+| `gift.give` | `item_id`、`quantity=1`、可选 `request_id` | 事务结果，包含社区送礼奖励 |
+| `wardrobe.read` | 空 | `equipped`，槽位到带命名空间物品 ID 的映射 |
+| `wardrobe.equip` | `item_id`、可选 `request_id` | 事务结果，使用 `outfit` 槽位 |
+| `wardrobe.unequip` | 可选 `request_id` | `outfit` 槽位的事务结果 |
+| `work.status` | 空 | `dollars_tenths`、`cooldown_until`、`now_unix`、`available` |
+| `work.start` | `stake_tenths`、可选 `request_id` | 社区档案中的正式工作结算结果 |
 
-Credit, spend and work stake amounts range from 1 through 9999999.
-Item names have at most 96 characters and descriptions at most 500.
-Item types are `collectible`, `gift` and `wearable`. Stack limits range from 1
-through 999. Wearables require `stack_limit=1`, gifts require a stack limit
-greater than 1. Gift `haoyi_reward` ranges from 0 through 999999.
-Unique items can be granted one at a time. Consumption requires a stackable
-item. Grant, consume and gift quantities range from 1 through 999 and respect
-ownership and stack limits. Offer prices range from 0 through 9999999 and an
-offer's supplied quantity from 1 through 999. Purchase quantity ranges from
-1 through 99 and multiplies that offer quantity.
+入账、支出和工作投入金额范围为 1 至 9999999。物品名称最多 96 个字符，描述最多 500 个字符。物品类型为 `collectible`、`gift` 或 `wearable`。堆叠上限范围为 1 至 999。可穿戴物品要求 `stack_limit=1`，礼物要求堆叠上限大于 1。礼物的 `haoyi_reward` 范围为 0 至 999999。
+唯一物品每次只能发放一个，消耗操作要求物品可堆叠。发放、消耗和送礼数量范围为 1 至 999，并遵守持有量和堆叠限制。商品价格范围为 0 至 9999999，单份商品的供应数量范围为 1 至 999。购买份数范围为 1 至 99，实际购买数量为份数乘以单份供应数量。
 
-Inventory entries include `item_id`, `display_name`, `description`, `item_type`,
-`quantity`, `owned` and `stack_limit`. Additional fields depend on item type,
-including `equipped`, `slot`, `haoyi_reward` and `available_action`.
-Offer entries include `offer_id`, `item_id`, `price_dollars` in tenths,
-`quantity`, `locked`, `lock_reason`, ownership and purchase capacity.
-Transaction results carry production settlement fields such as `success`,
-`reason` and `transaction_id`, with operation-specific deltas. Failures surface
-through `WorkshopHostResult.Error`.
+背包条目包含 `item_id`、`display_name`、`description`、`item_type`、`quantity`、`owned` 和 `stack_limit`。其他字段随物品类型变化，包括 `equipped`、`slot`、`haoyi_reward` 和 `available_action`。商品条目包含 `offer_id`、`item_id`、以十分之一刀乐计的 `price_dollars`、`quantity`、`locked`、`lock_reason`、持有状态和可购买数量。事务结果携带正式结算字段，例如 `success`、`reason` 和 `transaction_id`，以及该操作对应的增减量。失败通过 `WorkshopHostResult.Error` 返回。
 
-Inventory and offer pages contain at most 12 entries and may be shortened to
-fit the result size limit. Continue at `next_offset` until it reaches `count`.
-History offsets and inventory/offer offsets range from 0 through 1000000.
+背包和商品每页最多 12 项，为满足结果大小限制，实际页长可能更短。使用 `next_offset` 继续读取，直至到达 `count`。历史、背包和商品的偏移量范围为 0 至 1000000。
 
-## Historical market and community trading
+<a id="historical-market-and-community-trading"></a>
 
-| Operation | Arguments | Successful data |
+## 历史行情与社区交易
+
+| 操作 | 参数 | 成功数据 |
 | --- | --- | --- |
-| `stocks.list` | Empty | `stock_ids` |
-| `stocks.history` | `stock_id`, `offset=0`, `limit=12` | `candles`, total bar `count`, `dataset_id` |
-| `stocks.account` | Empty | Same community account fields as the profile snapshot |
-| `stocks.quote` | `stock_id`, `quantity=1`, `side="buy"` | Executable quote result |
-| `stocks.order` | `stock_id`, `quantity=1`, `side="buy"`, `request_id` optional | Current-quote transaction result |
+| `stocks.list` | 空 | `stock_ids` |
+| `stocks.history` | `stock_id`、`offset=0`、`limit=12` | `candles`、K 线总数 `count`、`dataset_id` |
+| `stocks.account` | 空 | 与档案快照相同的社区账户字段 |
+| `stocks.quote` | `stock_id`、`quantity=1`、`side="buy"` | 可执行报价结果 |
+| `stocks.order` | `stock_id`、`quantity=1`、`side="buy"`、可选 `request_id` | 使用当前报价的事务结果 |
 
-Use a stock ID from the catalog. History reads 1–12 bars per request.
-Its offset ranges from 0 through `count-1`. Candles include `open_cents`,
-`high_cents`, `low_cents`, `close_cents`, `volume` and `timestamp_unix`.
-Buy and sell quantities range from 1 through 999999. Orders use `buy` or `sell`
-and validate community cash or holdings. An order obtains a fresh quote and
-submits it with the matching market revisions. Quote fields include
-`market_revision`, `quote_revision`, `unit_price_cents`, `base_price_cents`,
-`impact_bps`, `impact_cents`, `fee_tenths`, `fee_base_tenths`, `notional_cents`,
-`settlement_tenths`, `quantity`, `dollars_delta` and `holding_delta`.
+股票 ID 使用目录中的值。历史数据每次读取 1–12 根 K 线，偏移范围为 0 至 `count-1`。K 线包含 `open_cents`、`high_cents`、`low_cents`、`close_cents`、`volume` 和 `timestamp_unix`。
+买卖数量范围为 1 至 999999。委托方向使用 `buy` 或 `sell`，并校验社区现金或持仓。下单时获取最新报价，再连同匹配的市场修订号一起提交。报价字段包括 `market_revision`、`quote_revision`、`unit_price_cents`、`base_price_cents`、`impact_bps`、`impact_cents`、`fee_tenths`、`fee_base_tenths`、`notional_cents`、`settlement_tenths`、`quantity`、`dollars_delta` 和 `holding_delta`。
 
-## Windows, menus and desktop geometry
+<a id="windows-menus-and-desktop-geometry"></a>
 
-Windows and menu IDs belong to their owning Mod. Use 1–64 lower-case ASCII
-letters, digits, `_`, `-`, `.`, or `:`, with no consecutive dots.
+## 窗口、菜单与桌面几何
 
-| Operation | Arguments | Successful data |
+窗口和菜单 ID 归属于各自的 Mod。长度为 1–64，可包含小写 ASCII 字母、数字、`_`、`-`、`.` 或 `:`，不得有连续的点号。
+
+| 操作 | 参数 | 成功数据 |
 | --- | --- | --- |
-| `window.open` | `id`, `title="Mod"`, `text=""`, `actions=[]` | Window snapshot. An existing ID updates and shows that window |
-| `window.update` | `id`, optional `title`, `text`, `actions` | Updated window snapshot. Omitted presentation fields retain their values |
+| `window.open` | `id`、`title="Mod"`、`text=""`、`actions=[]` | 窗口快照。已有 ID 会更新并显示该窗口 |
+| `window.update` | `id`，可选 `title`、`text`、`actions` | 更新后的窗口快照，省略的显示字段保留原值 |
 | `window.close` | `id` | `id` |
-| `window.list` | Empty | `windows`, sorted by ID |
-| `desktop.geometry` | `id` | Window snapshot |
-| `desktop.set_geometry` | `id`, optional `x`, `y`, `width`, `height` | Snapshot containing the actual constrained geometry |
-| `menu.register` | `id`, `label`, `enabled=true` | `id` |
+| `window.list` | 空 | `windows`，按 ID 排序 |
+| `desktop.geometry` | `id` | 窗口快照 |
+| `desktop.set_geometry` | `id`，可选 `x`、`y`、`width`、`height` | 包含实际受约束几何信息的快照 |
+| `menu.register` | `id`、`label`、`enabled=true` | `id` |
 | `menu.unregister` | `id` | `id` |
-| `menu.list` | Empty | `actions`, sorted by ID, containing `id`, `label`, `enabled` |
-| `menu.open` | Empty | `actions`, also opens the Mod's action popup |
+| `menu.list` | 空 | `actions`，按 ID 排序，包含 `id`、`label`、`enabled` |
+| `menu.open` | 空 | `actions`，同时打开该 Mod 的动作弹出菜单 |
 
-A Mod may own four simultaneous windows and 16 menu actions. Each window has an
-authored 520×400 layout and can present eight action buttons. Each action is an
-object with unique `id` and `label`. Titles and labels occupy at most 128 UTF-8
-bytes, body text at most 4096. Windows also expose the Mod's registered menu.
-Snapshots contain `id`, `title`, `visible`, `x`, `y`, `width` and `height`.
-Geometry is in desktop pixels. Input values are whole numbers with absolute
-value at most 100000, sizes are positive, and the host constrains the result to
-the usable display and scaled minimum size. Geometry changes preserve the
-authored content layout and host-managed scale.
+每个 Mod 可同时拥有四个窗口和 16 个菜单动作。每个窗口使用 520×400 的设计布局，最多显示八个动作按钮。每个动作是包含唯一 `id` 和 `label` 的对象。标题和标签最多占 128 个 UTF-8 字节，正文最多 4096 字节。窗口也提供该 Mod 注册的菜单。
+快照包含 `id`、`title`、`visible`、`x`、`y`、`width` 和 `height`。几何信息使用桌面像素。输入必须是绝对值不超过 100000 的整数，尺寸必须为正值。宿主会将结果约束到显示器可用区域和缩放后的最小尺寸。几何变更保留设计内容布局，并继续使用宿主管理的缩放。
 
-Declare `window_action`, `window_closed` and `menu_action` to receive UI events.
-A window action supplies `window_id`, `action_id`. A menu action supplies
-`action_id`. Closing supplies `window_id` and `reason`, either `requested` or
-`dismissed`. Disable/unload cleanup withdraws ownership and invalidates controls.
+声明 `window_action`、`window_closed` 和 `menu_action` 以接收 UI 事件。窗口动作提供 `window_id`、`action_id`，菜单动作提供 `action_id`。窗口关闭提供 `window_id` 和 `reason`，原因为 `requested` 或 `dismissed`。停用或卸载时，宿主回收归属并使控件失效。
 
-## Characters, dialogue, actions, tasks and challenges
+<a id="characters-dialogue-actions-tasks-and-challenges"></a>
 
-Records persist in their Mod's content namespace. IDs follow the same stable
-key syntax as host request IDs. Each category supports 24 records. Registration
-returns the stored record. Character and dialogue registration supplies author
-metadata and bubble dialogue. Actions select existing enabled content-pack
-performances. A registered wearable supplies community inventory/equipment
-state. Render authored portraits and outfits through your page's image assets.
+## 角色、对白、动作、任务与挑战
 
-| Operation | Arguments | Successful data |
+记录持久保存在各 Mod 的内容命名空间中。ID 与宿主请求 ID 使用相同的稳定键语法。每类最多支持 24 条记录，注册返回已存储记录。角色和对白注册提供作者元数据及气泡对白。动作选择已有且已启用内容包中的表演。注册的可穿戴物品提供社区背包和装备状态。作者头像和服装通过页面的图片资源绘制。
+
+| 操作 | 参数 | 成功数据 |
 | --- | --- | --- |
-| `character.register` | `id`, `name`, `portrait_asset=""` | `id`, `name`, `portrait_asset` |
-| `character.list` | `offset=0`, `limit=8` | Content page |
-| `dialogue.register` | `id`, `text`, `character_id=""` | `id`, `text`, `character_id` |
-| `dialogue.list` | `offset=0`, `limit=8` | Content page |
-| `dialogue.show` | `id` | `id`, also presents its text in a bubble |
-| `action.register` | `id`, `pack_id`, `action_id` | `id`, `pack_id`, `action_id` |
-| `action.list` | `offset=0`, `limit=8` | Content page |
-| `action.play` | `id` | `id`, after an available pack performance is accepted |
-| `task.register` | `id`, `title`, `due_unix=0` | Task record with `completed`, `reminded` |
-| `task.list` | `offset=0`, `limit=8` | Content page |
-| `task.complete` | `id` | Completed task record |
+| `character.register` | `id`、`name`、`portrait_asset=""` | `id`、`name`、`portrait_asset` |
+| `character.list` | `offset=0`、`limit=8` | 内容分页 |
+| `dialogue.register` | `id`、`text`、`character_id=""` | `id`、`text`、`character_id` |
+| `dialogue.list` | `offset=0`、`limit=8` | 内容分页 |
+| `dialogue.show` | `id` | `id`，同时在气泡中显示该文本 |
+| `action.register` | `id`、`pack_id`、`action_id` | `id`、`pack_id`、`action_id` |
+| `action.list` | `offset=0`、`limit=8` | 内容分页 |
+| `action.play` | `id` | 可用内容包接受表演后返回 `id` |
+| `task.register` | `id`、`title`、`due_unix=0` | 任务记录，包含 `completed`、`reminded` |
+| `task.list` | `offset=0`、`limit=8` | 内容分页 |
+| `task.complete` | `id` | 完成后的任务记录 |
 | `task.delete` | `id` | `id` |
-| `schedule.poll` | Empty | `delivered`, number of reminders delivered |
-| `challenge.register` | `id`, `title`, `target` | Challenge record with `progress` |
-| `challenge.list` | `offset=0`, `limit=8` | Content page |
-| `challenge.advance` | `id`, `amount=1` | Challenge record with bounded progress |
-| `activity.enter` | `id`, `title=id` | `activity`, containing `id` and `title` |
-| `activity.leave` | Empty | Empty `activity` object |
-| `activity.snapshot` | Empty | Current `activity`, or an empty object |
-| `locale.register` | `id`, `translations`, `fallback="en"` | `id`, `translations`, `fallback` |
-| `locale.resolve` | `id`, `language` defaults to host locale | `id`, `language`, resolved `text` |
+| `schedule.poll` | 空 | `delivered`，已发送提醒数量 |
+| `challenge.register` | `id`、`title`、`target` | 挑战记录，包含 `progress` |
+| `challenge.list` | `offset=0`、`limit=8` | 内容分页 |
+| `challenge.advance` | `id`、`amount=1` | 挑战记录，进度受目标值约束 |
+| `activity.enter` | `id`、`title=id` | `activity`，包含 `id` 和 `title` |
+| `activity.leave` | 空 | 空 `activity` 对象 |
+| `activity.snapshot` | 空 | 当前 `activity`，或空对象 |
+| `locale.register` | `id`、`translations`、`fallback="en"` | `id`、`translations`、`fallback` |
+| `locale.resolve` | `id`、`language` 默认为宿主语言 | `id`、`language`、解析得到的 `text` |
 
-Content pages contain `entries`, `total`, `next_offset`. Their limit is 1–8,
-offset is 0–24, and `next_offset=-1` marks the final page. Each encoded record
-fits within 1024 UTF-8 bytes. Individual text limits in UTF-8 bytes are 128 for
-character name and action references, 512 for dialogue text, 256 for task and
-challenge titles and translated text, and 128 for activity titles.
+内容分页包含 `entries`、`total`、`next_offset`。页长范围为 1–8，偏移量范围为 0–24，`next_offset=-1` 表示末页。每条记录编码后最多占 1024 个 UTF-8 字节。各文本的 UTF-8 字节上限分别为角色名称和动作引用 128、对白文本 512、任务和挑战标题及翻译文本 256、活动标题 128。
 
-A nonempty `character_id` must reference a character registered by this Mod.
-`portrait_asset` records an asset ID for the author to use when rendering.
-Dialogue bubbles include the registered speaker's name. Task due times are Unix
-seconds, from 0 through 4000000000. Zero means no scheduled reminder. The host
-polls active Mods once per second and marks a reminder delivered durably before
-emitting it. Redeclaring a task retains completion and retains reminder state
-when its due time matches. Completion is idempotent.
+非空的 `character_id` 必须引用当前 Mod 注册的角色。`portrait_asset` 记录供作者绘制时使用的资源 ID。对白气泡包含已注册说话者的名称。任务截止时间使用 Unix 秒，范围为 0 至 4000000000，0 表示没有定时提醒。宿主每秒轮询一次活跃 Mod，在发出提醒前先持久记录已发送状态。重新声明任务会保留完成状态；截止时间相同时，也保留提醒状态。完成操作具有幂等性。
 
-Challenge targets and increments range from 1 through 2000000000. Progress
-clamps to the target. A target remains fixed after first registration, progress
-survives redeclaration, and completion emits once upon reaching that target.
-Activity state lasts for the running Mod. Entering a different activity emits
-leave followed by enter.
+挑战目标值和增量范围为 1 至 2000000000，进度最多达到目标值。首次注册后目标值固定，重新声明时保留进度，到达目标时仅发送一次完成事件。活动状态在 Mod 运行期间保留，进入其他活动时先发出离开事件，再发出进入事件。
 
-Translations map up to eight language keys to nonempty text. Language keys are
-1–16 letters, `_` or `-`. The fallback key must exist in the map. Resolution
-uses an exact requested key, then the declared fallback.
+翻译映射最多包含八个语言键，每个键对应非空文本。语言键长度为 1–16，可包含字母、`_` 或 `-`。回退键必须存在于映射中。解析时先精确匹配请求的键，再使用声明的回退键。
 
-Declare the corresponding events to receive content callbacks. Event field
-values arrive as strings.
+声明对应事件以接收内容回调，事件字段值以字符串形式提供。
 
-| Event | Fields |
+| 事件 | 字段 |
 | --- | --- |
-| `dialogue_shown` | `id`, `character_id` |
+| `dialogue_shown` | `id`、`character_id` |
 | `action_played` | `id` |
 | `task_completed` | `id` |
-| `reminder_due` | `id`, `title`, `due_unix` |
-| `challenge_progress` | `id`, `progress`, `target` |
+| `reminder_due` | `id`、`title`、`due_unix` |
+| `challenge_progress` | `id`、`progress`、`target` |
 | `challenge_completed` | `id` |
 | `activity_entered` | `id` |
 | `activity_left` | `id` |
 
-## Practice games
+<a id="practice-games"></a>
 
-These operations create separate seeded local practice tables. Tables survive
-requests during the Mod's active lifetime. Each Mod may own four tables.
+## 本地练习游戏
 
-| Operation | Arguments | Successful data |
+这些操作创建带固定随机种子的独立本地练习牌桌。牌桌在 Mod 启用期间跨请求保留。每个 Mod 最多拥有四张牌桌。
+
+| 操作 | 参数 | 成功返回的数据 |
 | --- | --- | --- |
-| `games.catalog` | Empty | `games`, supported Blackjack `rules`, `max_tables` |
-| `games.start` | `table_id="main"`, `game="blackjack"`, `seed=0`, `stake=100`, `balance=1000`, `rules={}` | Table snapshot |
-| `games.snapshot` | `table_id="main"` | Table snapshot |
-| `games.action` | `table_id="main"`, `expected_sequence`, `command` | Updated table snapshot |
+| `games.catalog` | 无 | `games`、支持的 Blackjack `rules`、`max_tables` |
+| `games.start` | `table_id="main"`, `game="blackjack"`, `seed=0`, `stake=100`, `balance=1000`, `rules={}` | 牌桌快照 |
+| `games.snapshot` | `table_id="main"` | 牌桌快照 |
+| `games.action` | `table_id="main"`, `expected_sequence`, `command` | 更新后的牌桌快照 |
 | `games.hint` | `table_id="main"` | `table_id`, `hint` |
-| `games.next_round` | `table_id="main"`, `expected_sequence`, `seed=0` | Updated table snapshot |
-| `games.reset` | `table_id="main"`, `expected_sequence` | Reset table snapshot |
+| `games.next_round` | `table_id="main"`, `expected_sequence`, `seed=0` | 更新后的牌桌快照 |
+| `games.reset` | `table_id="main"`, `expected_sequence` | 重置后的牌桌快照 |
 | `games.close` | `table_id="main"` | `table_id`, `closed=true` |
 
-Game IDs are `blackjack`, `baccarat`, `landlord`. Table IDs are 1–48 lower-case
-letters, digits, `_` or `-`. Seed ranges from 0 through 2147483647, stake from
-1 through 1000000, and balance from 0 through 1000000000. A repeated table ID
-returns `table_exists`. Mutations require the current `state.sequence` as
-`expected_sequence` and reject stale state with `stale_sequence`.
+游戏 ID 为 `blackjack`、`baccarat` 和 `landlord`。牌桌 ID 由 1–48 个小写字母、数字、`_` 或 `-` 组成。随机种子范围为 0–2147483647，下注额范围为 1–1000000，余额范围为 0–1000000000。重复使用牌桌 ID 会返回 `table_exists`。修改牌桌时必须把当前的 `state.sequence` 作为 `expected_sequence` 传入，过期状态会被拒绝并返回 `stale_sequence`。
 
-Table data contains `table_id`, `game`, and `state`, including game-specific
-hand, turn, phase and outcome fields. `legal_actions` returns at most the first
-eight entries and `action_history` at most the last eight. These arrays may be
-shortened further to fit the response, with the original `legal_actions_count`
-or `action_history_count` supplied when shortened. `games.hint` provides the
-engine's current suggested action.
+牌桌数据包含 `table_id`、`game` 和 `state`，其中包括对应游戏的手牌、回合、阶段和结果字段。`legal_actions` 最多返回前八项，`action_history` 最多返回最近八项。为满足响应大小限制，这两个数组还可能进一步缩短，此时会附带原始的 `legal_actions_count` 或 `action_history_count`。`games.hint` 返回引擎当前建议的操作。
 
-Blackjack commands use `{ "type": "hit" }`, `stand`, `double` or `split`.
-Baccarat accepts `{ "type": "deal" }` or a `bet` command with `bets`, an array
-of 1–3 `{ "kind": "player", "amount": 100 }` objects. Bet kinds are `player`,
-`banker` and `tie`. Landlord accepts `pass`, `bid` with `score` from 0 through 3,
-or `play` with `cards`. Each card has `rank` from 2 through 17 and `suit` from
-0 through 4, with at most 20 cards per command. Game rules validate legality.
+Blackjack 命令使用 `{ "type": "hit" }`、`stand`、`double` 或 `split`。
+Baccarat 接受 `{ "type": "deal" }`，或带 `bets` 的 `bet` 命令。`bets` 是由 1–3 个 `{ "kind": "player", "amount": 100 }` 对象组成的数组，下注类型为 `player`、`banker` 和 `tie`。
+Landlord 接受 `pass`、带 0–3 范围内 `score` 的 `bid`，或带 `cards` 的 `play`。每张牌包含 2–17 范围内的 `rank` 和 0–4 范围内的 `suit`，每条命令最多包含 20 张牌。游戏规则负责校验操作是否合法。
 
-Only Blackjack accepts a nonempty `rules` object. Its options and defaults are
-`dealer_hits_soft_17=false`, `allow_double=true`, `allow_split=true`,
-`dealer_stand_total=17`, `natural_payout_numerator=3`,
-`natural_payout_denominator=2` and `deck_count=1`. Stand total ranges from
-12 through 20, each payout component from 1 through 10, decks from 1 through 8.
+Blackjack 支持非空的 `rules` 对象。其选项及默认值为 `dealer_hits_soft_17=false`、`allow_double=true`、`allow_split=true`、`dealer_stand_total=17`、`natural_payout_numerator=3`、`natural_payout_denominator=2` 和 `deck_count=1`。停牌点数范围为 12–20，赔付分子和分母各为 1–10，牌副数为 1–8。其他游戏要求 `rules` 为空。
 
-## Package versions and dependencies
+<a id="package-versions-and-dependencies"></a>
 
-The original `WorkshopModDefinition` constructor remains supported. Additional
-properties default to package `Version="1.0.0"`, required `ApiVersion="1.0.0"`,
-and no dependencies.
+## 包版本与依赖
+
+原有的 `WorkshopModDefinition` 构造函数继续受支持。新增属性默认使用包版本 `Version="1.0.0"`、最低 API 要求 `ApiVersion="1.0.0"`，依赖列表默认为空。
 
 ```csharp
 public WorkshopModDefinition Describe() => new(
-    "extension", "Extension", "Extends an installed core Mod", false,
+    "extension", "扩展示例", "扩展已安装的核心 Mod", false,
     new[] { "mod_loaded", "host_result" }, new[] { "host" })
 {
     Version = "1.2.0",
@@ -339,108 +243,55 @@ public WorkshopModDefinition Describe() => new(
 };
 ```
 
-Versions use three numeric components, each from 0 through 65535, without
-leading zeroes. `ApiVersion` is the minimum host API version and must share the
-host's major version. A host at 1.0.0 accepts requirements through 1.0.0.
-Each package supports up to 32 dependencies and references each ID once.
-Minimum bounds are inclusive, maximum bounds exclusive, and empty bounds are
-unrestricted. A package cannot depend on itself.
+版本由三个数字段组成，每段范围为 0–65535，不能包含前导零。`ApiVersion` 表示最低宿主 API 版本要求，其主版本号必须与宿主相同。版本为 1.0.0 的宿主接受不高于 1.0.0 的 API 要求。每个包最多声明 32 项依赖，每个 ID 只能引用一次。版本下界包含在范围内，上界排除在范围外，空边界表示不设限制。包不能依赖自身。
 
-The host resolves the explicitly approved package selections into deterministic
-dependency-first order, using sorted IDs to resolve ties. A missing optional
-dependency permits activation. An installed and enabled optional dependency
-must satisfy its declared range. Required unavailable or incompatible
-dependencies block their consumers. Cycles block their members and downstream
-consumers. Duplicate IDs are rejected. Disabling a required dependency blocks
-its consumers, and re-enabling recomputes their availability. `mod.inspect`
-exposes the resulting `availability` and failure `reason`.
+宿主把已明确批准的包解析为确定的依赖优先顺序，同级依赖按 ID 排序。可选依赖缺失时允许启用。如果可选依赖已安装并启用，它也必须满足声明的版本范围。必需依赖不可用或版本不兼容时，依赖它的包会被阻止启用。循环依赖会阻止循环内的包及下游依赖者。重复 ID 会被拒绝。停用必需依赖会阻止依赖它的包，重新启用时会重新计算可用性。`mod.inspect` 返回最终的 `availability` 和失败 `reason`。
 
-Declared `mod_loaded` callbacks are queued for active non-mode hooks in resolved
-order. Independent game modes run `mode_start` when the player starts the mode.
-The package resolver reports `invalid_package_metadata`, `duplicate_mod_id`,
-`incompatible_api`, `dependency_unavailable`, `dependency_version`,
-`dependency_cycle` and `dependency_blocked`. Local DLL selection and hash
-approval apply to every selected package.
+对于已启用的非游戏模式 hook，宿主按解析顺序将其声明的 `mod_loaded` 回调加入队列。独立游戏模式在玩家启动模式时运行 `mode_start`。包解析器可能报告 `invalid_package_metadata`、`duplicate_mod_id`、`incompatible_api`、`dependency_unavailable`、`dependency_version`、`dependency_cycle` 和 `dependency_blocked`。每个选中的包都需要明确选择本地 DLL 并批准其摘要。
 
-## Built-in window tabs
+<a id="built-in-window-tabs"></a>
 
-| Operation | Arguments | Successful data |
+## 内置窗口扩展页
+
+| 操作 | 参数 | 成功返回的数据 |
 | --- | --- | --- |
 | `window_extension.register` | `id`, `feature_id`, `title`, `text=""`, `actions=[]`, `inputs=[]` | `id`, `feature_id` |
-| `window_extension.update` | `id` plus any fields from register | `id`, `feature_id` |
+| `window_extension.update` | `id` 及注册操作支持的任意字段 | `id`, `feature_id` |
 | `window_extension.remove` | `id` | `id` |
-| `window_extension.list` | Empty | `extensions` with `id`, `feature_id` and `title` |
-| `window_extension.open` | `id` | `id`, `feature_id` of the native feature window |
-| `window_extension.close` | `id` | `id`. Returns to the standard page |
+| `window_extension.list` | 无 | `extensions`，包含 `id`、`feature_id` 和 `title` |
+| `window_extension.open` | `id` | `id`、原生功能窗口的 `feature_id` |
+| `window_extension.close` | `id` | `id`，并返回标准页面 |
 
-Choose `inventory`, `shop`, `settings` or `workshop` for `feature_id`. The Mod
-control in the built-in window header opens registered tabs. A Mod can register
-eight tabs. Titles have up to 96 characters and bodies up to 1024. An action is
-`{id,label}` and an input is `{id,label,placeholder?}`. Each tab allows six
-actions and four inputs, with unique control IDs. Subscribe to
-`window_extension_action` for `feature_id`, `extension_id`, `action_id` and to
-`window_extension_submit` for `feature_id`, `extension_id`, `input_id`, `text`.
+`feature_id` 可以选择 `inventory`、`shop`、`settings` 或 `workshop`。内置窗口标题栏中的 Mod 控件用于打开已注册页面。每个 Mod 最多注册八页。标题最多 96 个字符，正文最多 1024 个字符。动作格式为 `{id,label}`，输入框格式为 `{id,label,placeholder?}`。每页最多包含六个动作和四个输入框，控件 ID 必须唯一。订阅 `window_extension_action` 可接收 `feature_id`、`extension_id`、`action_id`，订阅 `window_extension_submit` 可接收 `feature_id`、`extension_id`、`input_id` 和 `text`。
 
-## Authoring Settings and display pages
+<a id="authoring-settings-and-display-pages"></a>
 
-`WorkshopSettingsUi` extends the production Settings window. Use `settings`
-for its normal categories and `design` for its **Display & Language** page
-(`display`). Both surfaces can add pages to the Mod selector in the Settings
-header. Discover existing page, control and setting IDs at runtime.
+## 设置与显示页面扩展
 
-| Operation | Arguments | Successful data |
+`WorkshopSettingsUi` 用于扩展正式设置窗口。`settings` 对应普通设置分类，`design` 对应「显示与语言」页（`display`）。两种 surface 都可以向设置页头的 Mod 选择框添加页面。可以在运行时查询已有的页面、控件和设置 ID。
+
+| 操作 | 参数 | 成功返回的数据 |
 | --- | --- | --- |
-| `settings_ui.targets` | `surface`, optional `page`, `offset=0` | `pages`, paginated `controls` and `settings`, their totals, `next_offset` |
+| `settings_ui.targets` | `surface`、可选的 `page`、`offset=0` | `pages`、分页的 `controls` 和 `settings`、各自总数、`next_offset` |
 | `settings_ui.register_page` | `surface`, `id`, `title`, `tree?`, `placement="page"`, `target?`, `setting_ids?`, `host_setting_ids?` | `id`, `surface`, `generation` |
 | `settings_ui.update_control` | `id`, `control_id`, `changes` | `id`, `surface`, `generation` |
 | `settings_ui.register_override` | `surface`, `id`, `target`, `spec` | `id`, `surface`, `generation` |
 | `settings_ui.open` | `id` | `id`, `surface`, `placement` |
 | `settings_ui.unregister` | `id` | `id` |
-| `settings_ui.list` | `offset=0` | Owner-scoped `entries`, `total`, `next_offset` |
-| `settings_ui.host_get` | `surface`, `id` | The official setting's current `value`, type and constraints |
-| `settings_ui.host_set` | `surface`, `id`, `value` | The normalized official setting snapshot after applying and saving |
+| `settings_ui.list` | `offset=0` | 当前 Mod 的 `entries`、`total`、`next_offset` |
+| `settings_ui.host_get` | `surface`, `id` | 官方设置当前的 `value`、类型和约束 |
+| `settings_ui.host_set` | `surface`, `id`, `value` | 应用并保存后，规范化的官方设置快照 |
 
-Declare API `1.3.0`, the `host` capability and the events you handle. Add
-`images` for embedded art. Use a compatible game build with Settings UI support
-and the native click fixes. `page` adds a new page, `section` appends a block to the target page's scroll area, and
-`replace` draws the Mod page in place of the official page under the same
-navigation button. Set `target` to a native page ID for `section` and `replace`.
-Declare a tree or at least one setting ID. Registering the same ID updates it.
-`UpdateControl` patches an existing tree node while preserving its draft and
-focus. The original page is restored when the replacement is removed or the
-Mod is stopped. Competing overrides and replacements use ordered owner and
-entry IDs.
+声明 API `1.3.0`、`host` 能力以及需要处理的事件。使用内嵌美术时还需声明 `images`。游戏版本需要同时支持 Settings UI 接口和原生点击修复。`page` 添加新页面，`section` 向目标页的滚动区域追加区块，`replace` 在原导航按钮下用 Mod 页面替换官方内容。使用 `section` 和 `replace` 时，将 `target` 设置为原生页面 ID。注册时需要提供控件树或至少一个设置 ID。再次注册相同 ID 会更新已有项。`UpdateControl` 修改已有树节点，并保留其输入草稿和焦点。移除替换项或停用 Mod 后，宿主恢复原页面。多个覆盖或替换项按所属 Mod 和条目 ID 的顺序决定优先级。
 
-Use `setting_ids` for values already declared with `settings.register`. The host
-draws and saves switches, integer inputs and text inputs. `host_setting_ids`
-draws real controls for cataloged official settings, including display scales,
-language, audio, behavior, and reminder preferences. These controls and the
-direct host settings operations use the normal settings application and save
-transaction. The catalog reports which targets accept sections, page replacement,
-cosmetic patches, or button action overrides. Redemption and destructive
-confirmation pages are managed by the host.
+`setting_ids` 引用已通过 `settings.register` 声明的值，宿主绘制并保存开关、整数输入框和文本输入框。`host_setting_ids` 为目录中列出的官方设置绘制实际控件，包括显示倍率、语言、音频、行为和提醒偏好。这些控件及直接读写官方设置的操作都经过正常的设置应用与保存事务。目录会报告哪些目标支持追加区块、页面替换、样式覆盖或按钮动作覆盖。兑换和破坏性操作的确认页由宿主管理。
 
-For an official control, `spec` accepts supported combinations of `text`,
-`tooltip`, `icon_asset`, `visible`, and `enabled`. An `action_id` on an
-interceptable button routes subsequent clicks to the Mod. Discover compatible
-fields from the target's control type. For example, `sfx_preview`,
-`voice_preview`, and `haoqing_random` can route an action. Scaled presentation,
-availability, and original handlers are restored when the override is removed.
+覆盖官方控件时，`spec` 接受该控件支持的 `text`、`tooltip`、`icon_asset`、`visible` 和 `enabled` 组合。对可接管按钮设置 `action_id` 后，后续点击会转发给 Mod。可根据目标控件类型查询兼容字段。例如，`sfx_preview`、`voice_preview` 和 `haoqing_random` 支持转发动作。移除覆盖后，缩放后的外观、可用状态和原处理逻辑都会恢复。
 
-Declare the event names in `WorkshopModDefinition.Events`. Events are delivered
-to the owning Mod and carry scalar string fields. `settings_ui_action` contains
-`surface`, `id`, `control_id`, `action_id`, and `generation`.
-`settings_ui_submit` includes submitted `text`. `settings_ui_input` reports input
-on controls that opt in with `notify_input`.
-`settings_ui_changed` includes `setting_id`, `scope` (`mod` or `host`), and the
-persisted `value` when a player commits a rendered setting. A rejected commit
-restores the persisted value and fires `settings_ui_error` with `setting_id`,
-`scope`, and `error`. Direct requests return through `host_result`.
+在 `WorkshopModDefinition.Events` 中声明需要订阅的事件。事件只发给所属 Mod，字段以标量字符串传递。`settings_ui_action` 包含 `surface`、`id`、`control_id`、`action_id` 和 `generation`。`settings_ui_submit` 包含提交的 `text`。`settings_ui_input` 报告通过 `notify_input` 开启输入通知的控件事件。
+玩家提交界面中的设置后，`settings_ui_changed` 包含 `setting_id`、`scope`（`mod` 或 `host`）和已保存的 `value`。提交被拒绝时，界面恢复已保存的值，并通过 `settings_ui_error` 返回 `setting_id`、`scope` 和 `error`。直接请求通过 `host_result` 返回结果。
 
-Return these commands from `OnEvent`. Register settings during `mod_loaded`,
-and wait for their successful `host_result` before opening the form. The complete
-[Chess Club example](examples/managed-chess-club/README.md) demonstrates the
-registration sequence and callbacks.
+从 `OnEvent` 返回这些命令。在 `mod_loaded` 期间注册设置，等待成功的 `host_result` 后再打开表单。完整的[棋社助手示例](examples/managed-chess-club/README.md)演示了注册顺序和回调。
 
 ```csharp
 WorkshopSettingsUi.RegisterSetting("declare-grid", "show_grid", "显示网格", true);
@@ -451,96 +302,68 @@ WorkshopSettingsUi.RegisterPage("redraw-display", "my_display", "显示与语言
     target: "display", hostSettingIds: new[] { "interface_scale", "jiahao_scale", "locale" });
 ```
 
-### Authored control trees
+<a id="authored-control-trees"></a>
 
-Each node has a unique `id` and a `type`. Widths and heights use authored
-logical units and follow the host interface scale. A page accepts up to 100
-nodes with a maximum depth of eight. Dimensions range from zero to 2048.
-Images and canvases require positive width and height.
+### 作者控件树
 
-| Type | Additional fields |
+每个节点包含唯一的 `id` 和一个 `type`。宽高使用设计时的逻辑单位，并跟随宿主界面倍率缩放。每页最多包含 100 个节点，最大深度为八层。尺寸范围为 0–2048，图片和画布的宽高必须大于零。
+
+| 类型 | 附加字段 |
 | --- | --- |
-| `column`, `row` | `children`, optional `align` (`start`, `center`, `end`) |
-| `scroll` | Exactly one child in `children`, optional `follow` |
-| `label`, `text` | `text`, optional `align` |
-| `button` | `text`, optional `submit` naming an input node |
-| `input` | Optional `placeholder`. Submitted text arrives in `settings_ui_submit` |
-| `image` | `asset_id`, `width`, `height`, optional `fit` (`contain`, `cover`, `stretch`) |
-| `canvas` | `width`, `height`, optional `background` and `primitives` |
+| `column`, `row` | `children`、可选的 `align`（`start`、`center`、`end`） |
+| `scroll` | `children` 必须包含一个子节点，可选 `follow` |
+| `label`, `text` | `text`、可选的 `align` |
+| `button` | `text`、可选的 `submit`，其值为输入节点 ID |
+| `input` | 可选的 `placeholder`，提交的文本通过 `settings_ui_submit` 返回 |
+| `image` | `asset_id`、`width`、`height`、可选的 `fit`（`contain`、`cover`、`stretch`） |
+| `canvas` | `width`、`height`、可选的 `background` 和 `primitives` |
 
-Every type accepts `width`, `height`, `grow`, `tone`, `visible`, `enabled`,
-and `notify_input`. Tones are `plain`, `muted`, `accent`, `primary`, and `title`.
-A canvas accepts up to 512 primitives. Each primitive has a unique `id`, a
-`kind`, `x`, and `y`. Rectangles add `w`, `h`, and `color`. Circles add `radius`
-and `color`. Text adds `text` and `color`. Images add `w`, `h`, and `asset_id`.
-Color strings use HTML hex notation. Declare image IDs through `WorkshopAsset`.
+所有类型都接受 `width`、`height`、`grow`、`tone`、`visible`、`enabled` 和 `notify_input`。`tone` 可以为 `plain`、`muted`、`accent`、`primary` 和 `title`。画布最多接受 512 个图元。每个图元包含唯一的 `id`、`kind`、`x` 和 `y`。矩形还包含 `w`、`h` 和 `color`，圆形包含 `radius` 和 `color`，文字包含 `text` 和 `color`，图片包含 `w`、`h` 和 `asset_id`。颜色字符串使用 HTML 十六进制表示。通过 `WorkshopAsset` 声明图片 ID。
 
-`UpdateControl` accepts the applicable fields from `text`, `placeholder`,
-`visible`, `enabled`, `align`, `tone`, `asset_id`, `fit`, `primitives`, and
-`background`. Use `RegisterPage` again to change tree structure or geometry.
-Settings UI registrations share a limit of 16 entries per Mod and 64 across
-running Mods. IDs belong to their owner. Remove an entry with `Remove`.
+`UpdateControl` 接受适用于目标控件的 `text`、`placeholder`、`visible`、`enabled`、`align`、`tone`、`asset_id`、`fit`、`primitives` 和 `background` 字段。修改控件树结构或几何时，再次调用 `RegisterPage`。Settings UI 注册项的上限为每个 Mod 16 项，所有运行中的 Mod 共 64 项。ID 归所属 Mod 管理，通过 `Remove` 移除注册项。
 
-## Animated desktop pets
+<a id="animated-desktop-pets"></a>
 
-| Operation | Arguments | Successful data |
+## 动画桌宠
+
+| 操作 | 参数 | 成功返回的数据 |
 | --- | --- | --- |
-| `pet.register` | `id`, `name`, `idle`, `actions` | Pet summary |
-| `pet.list` | Empty | `pets`, the owner's registered pet summaries |
-| `pet.activate` | `id` | Pet summary |
+| `pet.register` | `id`, `name`, `idle`, `actions` | 桌宠摘要 |
+| `pet.list` | 无 | `pets`，当前 Mod 注册的桌宠摘要 |
+| `pet.activate` | `id` | 桌宠摘要 |
 | `pet.play` | `id`, `action_id` | `id`, `action_id` |
-| `pet.restore` | Empty | `restored`. Restores the selected host character when this Mod owns the active pet |
-| `pet.unregister` | `id` | `id`. Restores the host character if this pet is active |
+| `pet.restore` | 无 | `restored`，当前 Mod 拥有活动桌宠时，恢复宿主原本选中的角色 |
+| `pet.unregister` | `id` | `id`，该桌宠处于活动状态时恢复宿主角色 |
 
-Declare `host`, `images` and `pet`, and embed frames with `WorkshopAsset`.
-`idle` is `{frames,durations_ms}`. Each entry of `actions` adds `id` to the
-same structure. Frames contain embedded asset IDs. The idle clip loops and
-actions return to idle. Clips support up to 16 equal-size frames and range
-from 16 to 10000 milliseconds per frame, with a 120-second clip limit.
-A Mod can register four pets and eight actions per pet, with a 16-million
-decoded-pixel budget across its pets. Mode close and Mod disable restore the
-original character selection. Register again when a new session loads.
+声明 `host`、`images` 和 `pet`，并通过 `WorkshopAsset` 内嵌帧图。`idle` 格式为 `{frames,durations_ms}`，`actions` 中的每一项在相同结构上增加 `id`。`frames` 包含内嵌资源 ID。待机片段循环播放，动作结束后返回待机。每个片段最多包含 16 张尺寸相同的帧图，每帧时长范围为 16–10000 毫秒，片段总时长上限为 120 秒。每个 Mod 最多注册四个桌宠，每个桌宠最多八个动作，所有桌宠共用 1600 万解码像素预算。关闭模式或停用 Mod 后恢复原角色选择。新会话加载时需要重新注册。
 
-## Host method patches
+<a id="host-method-patches"></a>
 
-Declare `patches` and implement `IWorkshopMethodPatches` on the same entry
-class as `IWorkshopMod`. Return named `WorkshopMethodPatch` declarations from
-`DescribeMethodPatches`. In `PatchMethod`, return `WorkshopMethodOutcome.Pass`
-or `WorkshopMethodOutcome.Set` with a complete replacement object. The context
-contains detached `JsonElement` arguments and the current result.
+## 宿主方法补丁
 
-| Method | Arguments | Result |
+声明 `patches`，并在实现 `IWorkshopMod` 的同一个入口类中实现 `IWorkshopMethodPatches`。通过 `DescribeMethodPatches` 返回具名的 `WorkshopMethodPatch` 声明。在 `PatchMethod` 中返回 `WorkshopMethodOutcome.Pass`，或使用完整替换对象调用 `WorkshopMethodOutcome.Set`。上下文包含独立的 `JsonElement` 参数副本和当前结果。
+
+| 方法 | 参数 | 结果 |
 | --- | --- | --- |
 | `blackjack.dealer_should_hit.v1` | `total`, `soft`, `stand_total`, `dealer_hits_soft_17` | `{value: bool}` |
-| `blackjack.hand_payout.v1` | `outcome`, `wager`, `natural_numerator`, `natural_denominator` | `{value: integer}` from 0 to 2147483647 |
-| `workshop.bubble_text.v1` | `text` | `{text: string}` up to 8192 UTF-8 bytes |
+| `blackjack.hand_payout.v1` | `outcome`, `wager`, `natural_numerator`, `natural_denominator` | `{value: integer}`，范围为 0–2147483647 |
+| `workshop.bubble_text.v1` | `text` | `{text: string}`，最多 8192 个 UTF-8 字节 |
 
-`Before` can replace the arguments. `Replace` can supply the result and skip
-the original call. `After` can replace the result. Within each stage, the
-host uses dependency order. Accepted replacements pass through to subsequent
-patches. A malformed patch outcome or a callback failure disables that stage
-for the instance, retaining the last valid value or the original return. The
-two Blackjack methods are scoped to local tables opened via `games.start`.
+`Before` 可以替换参数。`Replace` 可以提供结果并跳过原始调用。`After` 可以替换结果。每个阶段内，宿主按依赖顺序运行补丁。已接受的替换值会传给后续补丁。补丁返回格式错误或回调失败时，宿主会停用该实例的对应阶段，并保留最后一个有效值或原始返回值。两个 Blackjack 方法只影响通过 `games.start` 打开的本地牌桌。
 
-| Operation | Arguments | Successful data |
+| 操作 | 参数 | 成功返回的数据 |
 | --- | --- | --- |
-| `patches.catalog` | Empty | `methods`, `stages` |
-| `patches.status` | Empty | `failures` belonging to this Mod, with `id`, `method`, `stage`, `error` |
+| `patches.catalog` | 无 | `methods`, `stages` |
+| `patches.status` | 无 | 当前 Mod 的 `failures`，包含 `id`、`method`、`stage` 和 `error` |
 
-## Workshop packages
+<a id="workshop-packages"></a>
 
-Build a standalone plugin DLL and run `package_workshop.py` with `--dll`,
-`--preview`, `--id`, `--title` and `--output` to produce a package folder.
-Use the ID from `Describe()`. The folder contains the manifest, a preview
-image and a single `content/plugin.dll`. After subscribing to the item in
-Steam, launch a compatible game build with explicit local consent.
+## 工坊包
+
+构建独立的插件 DLL，再向 `package_workshop.py` 传入 `--dll`、`--preview`、`--id`、`--title` 和 `--output`，生成包目录。ID 使用 `Describe()` 返回的值。目录包含清单、预览图和单个 `content/plugin.dll`。在 Steam 中订阅该条目后，通过明确的本地批准参数启动兼容的游戏版本。
 
 ```text
 -- --trusted-workshop-mods --workshop-item=ITEM_ID --workshop-sha256=DLL_SHA256
 ```
 
-Use the exact plugin SHA-256 from a source you trust. The game checks the
-installed item ID, manifest, DLL bytes and reported Mod identity. When the
-subscription disappears or its pinned file changes, its running code is
-withdrawn. A new DLL requires its matching new SHA-256. `--no-trusted-code`
-starts without these DLLs, including those selected with a local absolute path.
+使用可信来源提供的准确插件 SHA-256。游戏检查已安装的条目 ID、清单、DLL 字节和插件声明的 Mod 身份。订阅消失或批准的文件发生变化时，运行中的代码会被撤下。新 DLL 需要匹配的新 SHA-256。使用 `--no-trusted-code` 启动时，这些 DLL 都不会加载，其中也包括通过本地绝对路径选择的 DLL。

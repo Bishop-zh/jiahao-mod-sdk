@@ -1,59 +1,51 @@
-# Jiahao Mod SDK
+# 嘉豪 Mod SDK
 
-The C# author kit for Jiahao, maintained by OddLemonStudio.
+简体中文 · [English](README.en.md)
 
-This local preview supports C# game modes, pages, images and audio, community
-inventory and shops, practice tables, tasks, windows and package dependencies.
-Authors can add pages inside supported game windows, activate their own animated
-desktop pet and patch supported host methods through versioned JSON contracts.
-`WorkshopSettingsUi` adds persistent settings, design pages, inline sections,
-official control overrides, and full page replacements in the Settings window.
-The [host API reference](host-api.md) documents the request operations and events.
-Use a compatible Jiahao build that includes this host API. Public SDK source
-availability and a Steam game update are separate delivery steps.
+嘉豪的 C# Mod 开发包，由 OddLemonStudio 维护。
 
-## Build
+这个预览版支持用 C# 创建玩法、页面、图片和音频，也能接入社区背包和商店、练习桌、任务、窗口与包依赖。开发者可以给支持扩展的官方窗口添加分页、启用自己的动画桌宠，并通过带版本的 JSON 接口修改开放的宿主方法。
 
-Install the .NET 8 SDK or a newer .NET SDK with .NET 8 targeting support. From the repository root, run:
+`WorkshopSettingsUi` 支持在设置窗口添加持久化设置、设计页和区块，修改官方控件或替换整个页面。请求与事件详见[宿主 API 文档](host-api.md)。运行 Mod 需要包含对应接口的嘉豪版本，Steam 游戏版本按独立流程发布。
+
+## 构建
+
+安装 .NET 8 SDK 或支持以 .NET 8 为目标框架的更新版 SDK，然后在仓库根目录运行。
 
 ```sh
 dotnet build examples/managed-community-counter/CommunityCounterMod.csproj -c Release
 ```
 
-The build produces `sdk/bin/Release/net8.0/Jiahao.ModSdk.dll` and
-`examples/managed-community-counter/bin/Release/net8.0/Jiahao.Example.CommunityCounterMod.dll`.
+构建会生成以下文件。
 
-For a new mod, copy the example project or reference `Jiahao.ModSdk.dll` from a .NET 8 class library. The game supplies the SDK assembly at runtime. Package the compiled plugin DLL on its own.
+- `sdk/bin/Release/net8.0/Jiahao.ModSdk.dll`
+- `examples/managed-community-counter/bin/Release/net8.0/Jiahao.Example.CommunityCounterMod.dll`
 
-## Examples
+新建 Mod 时，可以复制示例项目，也可以在 .NET 8 类库中引用 `Jiahao.ModSdk.dll`。游戏负责在运行时提供 SDK 程序集。打包时放入自己编译的插件 DLL 即可。
 
-| Example | What it demonstrates |
+## 示例
+
+| 示例 | 演示内容 |
 | --- | --- |
-| [Chess Club](examples/managed-chess-club/README.md) | Persistent settings, a design workbench with embedded art and canvas, official button overrides, full Display page redraw and disable restoration |
-| [Community counter](examples/managed-community-counter/README.md) | Register a collectible and shop offer, buy it, open an independent inventory window |
-| [Official panel](examples/managed-official-panel/README.md) | Add a page with C# buttons and text input to the built-in inventory window |
-| [Animated pet](examples/managed-animated-pet/README.md) | Embed author PNG frames, register idle and action animations, activate and restore the desktop pet |
-| [Method patches](examples/managed-method-patches/README.md) | Apply before, replace and after patches to supported versioned host methods |
-| [Texture gallery](examples/managed-texture-gallery/README.md) | Three pages, an author-provided embedded PNG, canvas placement and durable marks |
-| [Dice game](examples/managed-dice-game/README.md) | Input, deterministic logic, timers, canvas, score and saved best result |
-| [AI chat](examples/managed-ai-chat/README.md) | Host-mediated AI connection, transcript and result callbacks |
-| [Focus reward](examples/managed-focus-reward/README.md) | React to completed focus sessions |
-| [Night Shift](examples/managed-night-shift/README.md) | Supply and work policies in an isolated community world |
-| [Soft 17](examples/managed-blackjack/README.md) | Change the offline Blackjack dealer rule |
+| [棋社助手](examples/managed-chess-club/README.md) | 保存设置、创建带内嵌图片和画布的设计工作台、修改官方按钮、重绘显示页并在停用时恢复 |
+| [社区售货台](examples/managed-community-counter/README.md) | 注册收藏品和商店商品，购买后在独立背包窗口查看 |
+| [背包社区页](examples/managed-official-panel/README.md) | 给官方背包窗口添加带按钮和文字输入的 C# 分页 |
+| [动画桌宠](examples/managed-animated-pet/README.md) | 内嵌 PNG 帧，注册待机及动作动画，并启用和恢复桌宠 |
+| [宿主方法补丁](examples/managed-method-patches/README.md) | 在支持且带版本的宿主方法上应用前置、替换及后置补丁 |
+| [贴图画廊](examples/managed-texture-gallery/README.md) | 三个页面、作者内嵌的 PNG、画布排版和标记保存 |
+| [骰子游戏](examples/managed-dice-game/README.md) | 输入、确定性逻辑、计时器、画布、分数和最高成绩保存 |
+| [AI 对话](examples/managed-ai-chat/README.md) | 通过宿主连接 AI，显示对话并处理结果回调 |
+| [专注奖励](examples/managed-focus-reward/README.md) | 响应专注计时完成事件 |
+| [夜班](examples/managed-night-shift/README.md) | 在独立社区世界里调整补给和工作规则 |
+| [软 17](examples/managed-blackjack/README.md) | 修改离线二十一点的庄家规则 |
 
-The Chess Club example requires a game build with Settings UI API `1.3.0` and
-the native button compatibility fixes. Its `design` surface targets the existing
-Display & Language page. The [Settings UI reference](host-api.md#authoring-settings-and-display-pages)
-lists the supported registrations, official settings, and events.
+棋社助手需要提供设置 UI API `1.3.0` 和原生按钮兼容修复的游戏版本。其 `design` 扩展目标对应现有的「显示与语言」页面。[设置与设计 API](host-api.md#authoring-settings-and-display-pages)列出了可注册的内容、官方设置及事件。
 
-Build other examples by choosing their `.csproj`. The texture gallery requires
-your PNG through `-p:WorkshopTexture=/absolute/path/to/your.png`. The animated pet
-requires your two same-size PNG frames through `PetIdleFrame` and `PetStepFrame`.
+构建其他示例时，指定相应的 `.csproj`。贴图画廊通过 `-p:WorkshopTexture=/absolute/path/to/your.png` 接收作者提供的 PNG。动画桌宠通过 `PetIdleFrame` 和 `PetStepFrame` 接收两张尺寸相同的 PNG 帧。
 
-## Load a Workshop Mod
+## 加载 Mod
 
-Select a DLL you trust and compute the SHA-256 of that exact file. On macOS, a
-compatible exported app accepts these arguments.
+选定你信任的 DLL，并计算该文件的 SHA-256。macOS 下可以给支持此功能的嘉豪应用传入以下参数。
 
 ```sh
 plugin="$PWD/examples/managed-community-counter/bin/Release/net8.0/Jiahao.Example.CommunityCounterMod.dll"
@@ -62,44 +54,27 @@ open -n /absolute/path/to/Jiahao.app --args -- --trusted-workshop-mods \
   "--workshop-plugin=$plugin" "--workshop-sha256=$digest"
 ```
 
-On Windows, launch the compatible game executable with the same arguments after
-`--`. Repeat the plugin and hash pair for each selected Mod. Open the mode from
-the game's Play menu. `--no-trusted-code` provides recovery with local code
-disabled. Rebuilding a DLL requires its updated hash. Night Shift and the
-Blackjack lab use their own documented launch flags.
+Windows 下，启动兼容的游戏可执行文件，在 `--` 之后传入相同的参数。每选一个 Mod，就提供一组 DLL 路径与摘要。玩法 Mod 从游戏的「玩点啥」菜单进入。使用 `--no-trusted-code` 可以在禁用本地代码的状态下启动。重编 DLL 后需要计算并批准新的摘要。「夜班」与二十一点实验台使用各自示例文档里的启动参数。
 
-Trusted C# runs with the game's process privileges. The host owns the SDK
-assembly, validates operation values and keeps Mod service state in community
-saves. Package dependency declarations order approved Mods. Each plugin remains
-a standalone DLL with the shared SDK supplied by the game.
+受信任的 C# 代码以游戏进程的权限运行。宿主提供 SDK 程序集，校验操作参数，并把 Mod 的服务状态保存到社区存档中。包依赖声明决定已批准 Mod 的加载顺序。每个插件以独立 DLL 交付。
 
-## Package for Steam Workshop
+## 打包到 Steam 创意工坊
 
-Use Python 3 to package your standalone DLL and preview image into a new output
-directory. A preview can be PNG, JPEG, WebP or GIF and contain up to 1 MiB. The
-DLL can contain up to 4 MiB, including its embedded resources.
+用 Python 3 将插件 DLL 和预览图打包到新目录。预览支持 PNG、JPEG、WebP 或 GIF，大小最多 1 MiB。DLL 加内嵌资源最多 4 MiB。
 
 ```sh
 python3 package_workshop.py \
   --dll examples/managed-community-counter/bin/Release/net8.0/Jiahao.Example.CommunityCounterMod.dll \
   --preview /absolute/path/to/preview.png \
-  --id community_counter --title "Community counter" \
+  --id community_counter --title "社区售货台" \
   --output /absolute/path/to/new-package
 ```
 
-The output contains `manifest.json`, `content/plugin.dll` and the preview image.
-The manifest records the exact byte sizes and SHA-256 values. Submit the package
-through the compatible game's Workshop authoring flow. After subscribing and
-downloading, approve the published item and its DLL hash explicitly.
+输出包括 `manifest.json`、`content/plugin.dll` 和预览图。清单记录准确的文件大小和 SHA-256。通过兼容游戏版本的创意工坊创作界面提交包。订阅和下载后，需要明确批准该创意工坊条目和 DLL 摘要。
 
 ```sh
 open -n /absolute/path/to/Jiahao.app --args -- --trusted-workshop-mods \
   "--workshop-item=<published_id>" "--workshop-sha256=<dll_sha256>"
 ```
 
-Replace both placeholders with the published numeric item ID and the SHA-256 of
-the packaged `content/plugin.dll`. A downloaded update must match its newly
-approved hash before its code can run. Repeat each item and hash pair for
-additional Mods. Use `--no-trusted-code` to recover with code loading disabled.
-The packager creates local files. Source publication and the Steam game build
-that consumes them each have their own rollout status.
+将占位值替换为创意工坊发布条目的数字 ID 和包内 `content/plugin.dll` 的 SHA-256。下载更新后，代码须匹配新批准的摘要才能运行。加载多个 Mod 时，为每个条目提供各自的 ID 与摘要。也可以用 `--no-trusted-code` 禁用代码加载。打包工具只生成本地文件，SDK 源码和 Steam 游戏版本分别发布。

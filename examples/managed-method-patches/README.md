@@ -1,28 +1,13 @@
-# Method patches
+# 宿主方法补丁
 
-This standalone trusted hook changes the dealer policy and winning payouts of
-SDK-created local Blackjack tables. It also decorates text sent through the
-author bubble method. Select this DLL alongside a Mod that uses these services.
+这个独立可信插件修改 SDK 创建的本地二十一点牌桌的庄家策略和获胜赔付，并修饰作者气泡方法接收的文本。加载时，将此 DLL 与使用相应服务的 Mod 一起选择。
 
 ```sh
 dotnet build examples/managed-method-patches/MethodPatchesMod.csproj -c Release
 ```
 
-Implement `IWorkshopMethodPatches` on the same class as `IWorkshopMod` and
-declare the `patches` capability. The host calls `Before`, `Replace` and `After`
-in dependency order. A `Before` result supplies a complete arguments object.
-A `Replace` result supplies a complete result object and skips the original
-method. An `After` result replaces the current result. Return
-`WorkshopMethodOutcome.Pass` to keep the current value. `Set` serializes object
-property names as snake_case.
+在实现 `IWorkshopMod` 的同一个类上实现 `IWorkshopMethodPatches`，并声明 `patches` 能力。宿主按依赖顺序调用 `Before`、`Replace` 和 `After`。`Before` 结果提供完整的参数对象。`Replace` 结果提供完整的结果对象，并跳过原方法。`After` 结果替换当前结果。返回 `WorkshopMethodOutcome.Pass` 可保留当前值，`Set` 会将对象属性名序列化为 snake_case。
 
-The supported method names and schemas are available through `patches.catalog`.
-`patches.status` explains rejected patches for the requesting Mod. A failed or
-invalid patch keeps the preceding valid value and withdraws that method stage
-for the current instance. Reload creates a new instance. Disabling the package
-withdraws its patches and any dependent package's patches.
+通过 `patches.catalog` 查询支持的方法名和 schema。`patches.status` 提供当前 Mod 被拒绝补丁的说明。补丁失败或值无效时，宿主保留此前的有效值，并撤销当前实例的该方法阶段。重新加载会创建新实例。停用包时，宿主同时撤销它和依赖它的包所提供的补丁。
 
-Current methods are `blackjack.dealer_should_hit.v1`,
-`blackjack.hand_payout.v1` and `workshop.bubble_text.v1`. They operate on
-detached JSON values. The host retains the real scene and transaction objects.
-The Blackjack methods affect the local tables created by `games.start`.
+当前方法包括 `blackjack.dealer_should_hit.v1`、`blackjack.hand_payout.v1` 和 `workshop.bubble_text.v1`。它们处理复制后的 JSON 值，真实场景和事务对象由宿主管理。二十一点方法影响通过 `games.start` 创建的本地牌桌。

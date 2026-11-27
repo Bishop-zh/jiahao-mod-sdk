@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 
 namespace Jiahao.ModSdk;
 
-/// <summary>Contributes settings and authored pages to the built-in Settings window.</summary>
+/// <summary>向官方设置窗口添加 Mod 设置和自定义页面。</summary>
 public static class WorkshopSettingsUi
 {
     public const string ApiVersion = "1.3.0";

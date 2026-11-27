@@ -10,6 +10,6 @@
     <EmbeddedResource Include="$(WorkshopTexture)" LogicalName="TextureGallery.cover.png" Condition="'$(WorkshopTexture)' != ''" />
   </ItemGroup>
   <Target Name="RequireAuthorTexture" BeforeTargets="PrepareForBuild">
-    <Error Condition="'$(WorkshopTexture)' == '' or !Exists('$(WorkshopTexture)')" Text="Set WorkshopTexture to the path of a PNG image to embed." />
+    <Error Condition="'$(WorkshopTexture)' == '' or !Exists('$(WorkshopTexture)')" Text="请将 WorkshopTexture 设为要嵌入的 PNG 图片路径。" />
   </Target>
 </Project>

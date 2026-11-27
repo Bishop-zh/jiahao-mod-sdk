@@ -4,7 +4,7 @@ using Jiahao.ModSdk;
 
 namespace Jiahao.Example;
 
-// Service configuration and credentials belong to the host, never the plugin.
+// 服务连接配置和凭证由宿主管理。
 public sealed class AiChatMod : IWorkshopMod
 {
     private const string PromptLabel = "想对嘉豪说什么？";

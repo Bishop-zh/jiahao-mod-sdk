@@ -1,22 +1,15 @@
-# Managed AI chat
+# AI 对话
 
-Build from the repository root:
+在仓库根目录构建。
 
 ```sh
 dotnet build examples/managed-ai-chat/AiChatMod.csproj -c Release
 ```
 
-Output: `bin/Release/net8.0/Jiahao.Example.AiChatMod.dll` within this directory.
-Plugin ID: `ai_chat`. Implements only `Jiahao.ModSdk.IWorkshopMod`.
+产物为本目录下的 `bin/Release/net8.0/Jiahao.Example.AiChatMod.dll`。Mod ID 为 `ai_chat`，仅实现 `Jiahao.ModSdk.IWorkshopMod`。
 
-The host owns service connections, model selection, credentials, transport and
-request cancellation. This plugin only returns `ai_request` commands and
-handles `ai_result` events. It contains no service URL or credential.
+宿主管理服务连接、模型选择、凭据、传输和请求取消。插件返回 `ai_request` 命令，并处理 `ai_result` 事件。服务地址和凭据由宿主保存。
 
-Submitting input `prompt` appends a user message and requests a brief Chinese
-reply using at most 6144 UTF-8 bytes of new text plus the previous 1024-byte
-summary. Successful replies append assistant chat, request a speech bubble,
-and return `save_set` commands for `last_reply` and the capped Int32 turn count.
-Failures show recovery copy without changing saved state. Truncation walks
-Unicode scalars, preserving UTF-8 boundaries; chat and bubble values stay within
-8192 bytes and saved summaries within 1024 bytes.
+提交 `prompt` 输入后，插件追加一条用户消息，并请求简短的中文回复。每次请求最多包含 6144 字节 UTF-8 新文本和前一次保存的 1024 字节摘要。回复成功后，插件追加助手消息、请求显示气泡，并通过 `save_set` 保存 `last_reply` 和限制在 Int32 范围内的轮次计数。失败时显示重试提示，保留已保存的数据。
+
+文本截断按 Unicode 标量遍历，保持 UTF-8 字符边界完整。对话与气泡文本各自最多 8192 字节，保存的摘要最多 1024 字节。

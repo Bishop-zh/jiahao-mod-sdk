@@ -11,6 +11,6 @@
     <EmbeddedResource Include="$(PetStepFrame)" LogicalName="AuthorPet.step.png" />
   </ItemGroup>
   <Target Name="RequireAuthorFrames" BeforeTargets="PrepareForBuild">
-    <Error Condition="!Exists('$(PetIdleFrame)') Or !Exists('$(PetStepFrame)')" Text="Supply PetIdleFrame and PetStepFrame paths to two author PNG frames with matching dimensions." />
+    <Error Condition="!Exists('$(PetIdleFrame)') Or !Exists('$(PetStepFrame)')" Text="请通过 PetIdleFrame 和 PetStepFrame 提供两张尺寸相同的 PNG 帧路径。" />
   </Target>
 </Project>

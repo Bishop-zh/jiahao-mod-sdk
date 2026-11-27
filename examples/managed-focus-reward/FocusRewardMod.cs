@@ -2,7 +2,7 @@ using Jiahao.ModSdk;
 
 namespace Jiahao.Example;
 
-// Runtime state belongs to this plugin instance.
+// 运行状态保存在当前插件实例中。
 public sealed class FocusRewardMod : IWorkshopMod
 {
     private int _completedModuloThree;

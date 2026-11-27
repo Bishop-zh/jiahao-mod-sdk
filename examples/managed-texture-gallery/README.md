@@ -1,20 +1,14 @@
-# Texture gallery Mod
+# 贴图展台
 
-The gallery adds three pages to a local Workshop mode. The first shows an image,
-the second positions it on the canvas, and the third reads the marks saved by
-the Mod's C# code.
+这个展台在本地工坊玩法中添加三个页面。第一页显示图片，第二页将图片放置在画布上，第三页读取 Mod 的 C# 代码保存的标记。
 
-Build the .NET 8 project with a PNG you want to include.
+选择要嵌入的 PNG 图片，构建 .NET 8 项目。
 
 ```sh
 dotnet build examples/managed-texture-gallery/TextureGalleryMod.csproj -c Release \
   -p:WorkshopTexture=/absolute/path/to/your.png
 ```
 
-The project embeds the image as
-`TextureGallery.cover.png` inside `Jiahao.Example.TextureGalleryMod.dll`.
+项目将图片以 `TextureGallery.cover.png` 的资源名嵌入 `Jiahao.Example.TextureGalleryMod.dll`。
 
-Compute the DLL's SHA-256 and approve it explicitly when launching a compatible
-Jiahao build. Open **贴图展台** from Play or the Workshop manager. Open the
-preview, mark the image, and switch to the records page. Reopen the Mod to see
-the saved count.
+计算 DLL 的 SHA-256，并在启动兼容嘉豪版本时明确批准该文件。从「玩」菜单或工坊管理器打开「贴图展台」，进入预览、标记图片，再切换到记录页。重新打开 Mod 后，可以读回已保存的计数。

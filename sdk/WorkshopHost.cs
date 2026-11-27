@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace Jiahao.ModSdk;
 
-/// <summary>Requests game services; the host delivers results on a later frame.</summary>
+/// <summary>请求游戏服务。宿主会在后续帧返回结果。</summary>
 public static class WorkshopHost
 {
     public const string Capability = "host";
@@ -15,11 +15,11 @@ public static class WorkshopHost
         PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower
     };
 
-    /// <summary>Send a request with no arguments. Use a unique ID within the event batch.</summary>
+    /// <summary>发送无参数的请求。请求 ID 在同一批事件内须唯一。</summary>
     public static WorkshopCommand Request(string requestId, string operation) =>
         Request(requestId, operation, new { });
 
-    /// <summary>Use a JSON object or a record with fields matching the documented operation.</summary>
+    /// <summary>使用 JSON 对象或记录类型，字段须符合该操作的文档。</summary>
     public static WorkshopCommand Request<T>(string requestId, string operation, T arguments) =>
         new("host_request", requestId, JsonSerializer.Serialize(new { operation, arguments }, JsonOptions));
 

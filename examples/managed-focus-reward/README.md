@@ -1,16 +1,13 @@
-# Managed focus reward
+# 专注完成奖励
 
-Build from the repository root:
+在仓库根目录构建。
 
 ```sh
 dotnet build examples/managed-focus-reward/FocusRewardMod.csproj -c Release
 ```
 
-Output: `bin/Release/net8.0/Jiahao.Example.FocusRewardMod.dll` within this directory.
-Plugin ID: `focus_reward`. Implements only `Jiahao.ModSdk.IWorkshopMod`.
+产物为本目录下的 `bin/Release/net8.0/Jiahao.Example.FocusRewardMod.dll`。Mod ID 为 `focus_reward`，仅实现 `Jiahao.ModSdk.IWorkshopMod`。
 
-Each third `focus_completed` event returns `play_action` with ID `celebrate` and
-`show_dialogue` with ID `hello`. The trusted local preview maps those two fixed
-presentation IDs. No capabilities or game mode are declared. Completion state
-belongs to the plugin instance and resets when it is recreated, matching the
-original example's runtime state; it does not modify saved data or wallet state.
+每收到第三个 `focus_completed` 事件，插件返回 ID 为 `celebrate` 的 `play_action`，以及 ID 为 `hello` 的 `show_dialogue`。可信本地预览将这两个固定 ID 映射到对应表现。
+
+示例声明的能力和游戏模式列表为空。完成计数保存在插件实例中，重新创建实例时重置。示例通过表现命令反馈专注完成，保留存档和钱包状态。

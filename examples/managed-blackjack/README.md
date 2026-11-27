@@ -1,40 +1,24 @@
-# Trusted local Blackjack mod example
+# 本地可信二十一点规则示例
 
-This P0 example compiles outside the game assembly and changes the existing
-Blackjack dealer rule to hit on soft 17. It references only the public SDK and
-.NET, without Godot or game implementation types.
+这个 P0 示例独立于游戏程序集编译，把现有二十一点庄家规则改为软 17 要牌。项目只引用公开 SDK 和 .NET。
 
-From the repository root:
+在仓库根目录构建。
 
 ```sh
 dotnet build examples/managed-blackjack/Soft17Mod.csproj -c Release
 ```
 
-The plugin is `examples/managed-blackjack/bin/Release/net8.0/Jiahao.Example.Soft17Mod.dll`.
-The author SDK is `sdk/bin/Release/net8.0/Jiahao.ModSdk.dll`. Authors can copy
-that SDK to an independent project and replace the sample's `ProjectReference`
-with an ordinary assembly `Reference` and `HintPath` to the copied SDK. Do not
-bundle a private SDK version with the plugin: the host supplies the shared SDK.
+插件产物为 `examples/managed-blackjack/bin/Release/net8.0/Jiahao.Example.Soft17Mod.dll`，作者 SDK 为 `sdk/bin/Release/net8.0/Jiahao.ModSdk.dll`。作者可以把 SDK 复制到独立项目，并把示例的 `ProjectReference` 改为普通程序集 `Reference`，通过 `HintPath` 指向该 SDK。宿主在运行时提供共享 SDK，分发插件时仅包含插件自己的 DLL。
 
-A plugin DLL must contain exactly one public, concrete `IBlackjackRulesMod`
-implementation with a public parameterless constructor. Return a `BlackjackRules`
-snapshot from `GetBlackjackRules()`. The game freezes the decision for each round.
-The P0 loader accepts one standalone DLL up to 4 MiB and does not probe its folder
-for extra dependencies.
+插件 DLL 必须包含一个公开、具体的 `IBlackjackRulesMod` 实现，并提供公开无参构造函数。`GetBlackjackRules()` 返回 `BlackjackRules` 快照，游戏在每局开始时固定该规则。P0 加载器接受一个最大 4 MiB 的独立 DLL，只加载宿主可解析的依赖。
 
-Only explicitly trusted local DLLs may be enabled, using an absolute file path
-and the exact SHA-256 of those bytes. Recompiling requires approving the new hash.
-The loader hashes and loads the same byte buffer. An empty or mismatched hash
-prevents loading. A valid hash identifies bytes; it does not establish safety.
+只启用你明确信任的本地 DLL，并提供绝对路径与该文件的精确 SHA-256。重新编译后需要批准新的摘要。加载器对同一个字节缓冲区计算摘要并加载。摘要为空或不匹配时加载失败。摘要用于确认文件字节身份，代码可信程度仍需自行判断。
 
-Managed mods execute with the game's process privileges and can access files,
-network, native APIs, or terminate or block the process. This is not a sandbox.
-There is no Workshop download or automatic activation in this P0.
+托管 Mod 使用游戏进程的权限执行，可以访问文件、网络和原生 API，也可以终止或阻塞进程。启用代码前需要自行判断其可信程度。这个 P0 通过显式选择本地文件加载，工坊下载与自动启用尚未接入。
 
-## Run the offline table
+## 运行离线牌桌
 
-Build the sample, then compute the digest from its DLL. On macOS, use the entry
-point of a matching exported app:
+构建示例后，计算插件 DLL 的摘要。macOS 使用匹配版本导出应用的入口。
 
 ```sh
 plugin="$PWD/examples/managed-blackjack/bin/Release/net8.0/Jiahao.Example.Soft17Mod.dll"
@@ -42,6 +26,4 @@ digest="$(shasum -a 256 "$plugin" | cut -d ' ' -f1)"
 open -n /absolute/path/to/Jiahao.app --args -- --trusted-blackjack-lab "--plugin=$plugin" "--sha256=$digest" --seed=819
 ```
 
-With seed 819, stand on the first hand. The S17 game ends at dealer 17 (loss).
-The H17 game draws to dealer 22 (win). Add `--no-trusted-code` to rerun the
-same table with default rules while disregarding the plugin selection.
+使用种子 819，在第一手牌停牌。S17 规则下庄家以 17 点结束，玩家输牌。H17 规则下庄家继续要牌至 22 点，玩家获胜。添加 `--no-trusted-code`，即可在同一牌桌使用默认规则，并忽略插件选择。

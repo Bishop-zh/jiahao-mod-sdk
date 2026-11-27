@@ -30,7 +30,7 @@ public sealed class DiceGameMod : IWorkshopMod
                 new("mode_choice", "roll", "掷骰子"),
                 Progress(0),
                 new("canvas_clear", Value: "#171D2B"),
-                new("canvas_text", "hint", JsonSerializer.Serialize(new { text = "Roll five times", x = 24, y = 48, color = "#FFE1A0" })),
+                new("canvas_text", "hint", JsonSerializer.Serialize(new { text = "掷五次骰子", x = 24, y = 48, color = "#FFE1A0" })),
                 new("timer_set", "hint", "5"),
                 new("tick_start", Value: "10")
             };
@@ -40,7 +40,7 @@ public sealed class DiceGameMod : IWorkshopMod
         {
             double.TryParse(Field(@event, "elapsed"), NumberStyles.Float, CultureInfo.InvariantCulture, out var elapsed);
             if (!double.IsFinite(elapsed) || elapsed < 0) elapsed = 0;
-            // Reduce before multiplying so even a huge elapsed value stays finite.
+            // 先取余再相乘，确保经过时间很大时结果仍为有限值。
             var x = 20 + (elapsed % (560.0 / 30.0)) * 30;
             return new[] { new WorkshopCommand("canvas_rect", "marker", JsonSerializer.Serialize(new { x, y = 100, w = 32, h = 32, color = "#F6C969" })) };
         }

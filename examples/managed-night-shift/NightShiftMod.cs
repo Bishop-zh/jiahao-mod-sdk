@@ -2,12 +2,12 @@ using Jiahao.ModSdk;
 
 namespace Jiahao.Example;
 
-// Compiled separately from the game, referencing only the public SDK.
+// 独立于游戏编译，仅引用公开 SDK。
 public sealed class NightShiftMod : INightShiftMod
 {
     public NightShiftRules GetNightShiftRules() => new(
         ModId: "oddlemon.night-shift",
-        SupplyName: "Night Shift Coffee",
+        SupplyName: "夜班咖啡",
         SupplyPriceTenths: 25,
         StartHourUtc: 22,
         EndHourUtc: 6,

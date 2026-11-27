@@ -2,7 +2,7 @@ using Jiahao.ModSdk;
 
 namespace Jiahao.Example;
 
-/// <summary>An owner-scoped author tab hosted inside the standard inventory window.</summary>
+/// <summary>在标准背包窗口中添加归属当前 Mod 的作者页签。</summary>
 public sealed class OfficialPanelMod : IWorkshopMod
 {
     private const string PanelId = "notes";

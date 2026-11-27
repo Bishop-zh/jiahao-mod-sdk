@@ -1,6 +1,6 @@
 namespace Jiahao.ModSdk;
 
-/// <summary>Copied community-only work and supply rules; currency amounts are tenths.</summary>
+/// <summary>社区工作的报酬与补给规则副本。货币金额以十分之一单位计。</summary>
 public readonly record struct NightShiftRules(
     string ModId,
     string SupplyName,
@@ -9,8 +9,8 @@ public readonly record struct NightShiftRules(
     int EndHourUtc,
     int WinBonusTenths);
 
-/// <summary>One public, concrete implementation with a public parameterless constructor per DLL.</summary>
-/// <remarks>Trusted local code runs with process privileges. This interface is not a sandbox.</remarks>
+/// <summary>每个 DLL 提供一个公共的具体实现，并带有公共无参构造函数。</summary>
+/// <remarks>受信任的本地代码拥有游戏进程权限。</remarks>
 public interface INightShiftMod
 {
     NightShiftRules GetNightShiftRules();
