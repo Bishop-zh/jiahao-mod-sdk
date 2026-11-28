@@ -19,9 +19,9 @@ public sealed class DesktopClubMod : IWorkshopMod
             WorkshopMenu.ActionEvent,
             WorkshopPetUi.ActionEvent
         },
-        new[] { WorkshopHost.Capability, "images", "bubble" })
+        new[] { WorkshopCapabilities.Host, WorkshopCapabilities.Images, WorkshopCapabilities.Bubble })
     {
-        ApiVersion = WorkshopPetUi.ApiVersion,
+        ApiVersion = WorkshopHost.TypedApiVersion,
         Assets = new[] { new WorkshopAsset("chess", "DesktopClub.Chess.jpg") }
     };
 
@@ -48,7 +48,7 @@ public sealed class DesktopClubMod : IWorkshopMod
     private IReadOnlyList<WorkshopCommand> OnHostResult(WorkshopHostResult result)
     {
         if (!result.Ok)
-            return new[] { Say($"棋社助手暂时无法完成操作，错误代码 {result.Error}。") };
+            return new[] { WorkshopMode.Say($"棋社助手暂时无法完成操作，错误代码 {result.Error}。") };
 
         if (result.RequestId.StartsWith("register_")
             && int.TryParse(result.RequestId[9..], out var step))
@@ -64,11 +64,11 @@ public sealed class DesktopClubMod : IWorkshopMod
             var haoyi = result.Data.GetProperty("current_haoyi").GetInt64();
             var commands = new List<WorkshopCommand>
             {
-                WorkshopPetUi.Register("update_official_haoyi", "official_haoyi",
+                WorkshopPetUi.RegisterStatusRow("update_official_haoyi", "official_haoyi",
                     new WorkshopPetStatusRow("豪逸快照", haoyi.ToString(CultureInfo.InvariantCulture), Accent: "#FFD278"))
             };
             if (result.RequestId == "read_snapshot")
-                commands.Add(Say(DescribeOfficialSnapshot(result.Data)));
+                commands.Add(WorkshopMode.Say(DescribeOfficialSnapshot(result.Data)));
             return commands;
         }
 
@@ -77,7 +77,7 @@ public sealed class DesktopClubMod : IWorkshopMod
 
     private WorkshopCommand RegisterStep(int step) => step switch
     {
-        0 => WorkshopMenu.Register("register_0", "club_main", new[]
+        0 => WorkshopMenu.RegisterTree("register_0", "club_main", new[]
         {
             new WorkshopMenuItem("club_tools", "棋社助手", Children: new[]
             {
@@ -89,20 +89,20 @@ public sealed class DesktopClubMod : IWorkshopMod
                 })
             })
         }),
-        1 => WorkshopMenu.Register("register_1", "club_hoho", new[]
+        1 => WorkshopMenu.RegisterTree("register_1", "club_hoho", new[]
         {
             new WorkshopMenuItem("club_games", "棋社", Children: new[]
             {
                 new WorkshopMenuItem("record_visit", "记录一次互动"),
                 new WorkshopMenuItem("read_snapshot", "查看正式状态")
             })
-        }, target: "hoho"),
-        2 => WorkshopPetUi.Register("register_2", "club_button",
+        }, target: WorkshopMenuTarget.Hoho),
+        2 => WorkshopPetUi.RegisterQuickButton("register_2", "club_button",
             new WorkshopPetButton("棋社", ActionId: "record_visit", Tooltip: "记录一次棋社互动", IconAsset: "chess")),
-        3 => WorkshopPetUi.Register("register_3", "dialogue_style",
+        3 => WorkshopPetUi.OverrideOfficialButton("register_3", "dialogue_style",
             new WorkshopPetButtonStyle("dialogue", Tooltip: "和嘉豪聊聊 · 棋社主题", IconAsset: "chess")),
         4 => VisitStatus("register_4"),
-        5 => WorkshopPetUi.Register("register_5", "official_haoyi",
+        5 => WorkshopPetUi.RegisterStatusRow("register_5", "official_haoyi",
             new WorkshopPetStatusRow("豪逸快照", "读取中", Accent: "#FFD278")),
         _ => Nameplate("register_6")
     };
@@ -129,11 +129,11 @@ public sealed class DesktopClubMod : IWorkshopMod
     }
 
     private WorkshopCommand VisitStatus(string requestId) =>
-        WorkshopPetUi.Register(requestId, "visits",
+        WorkshopPetUi.RegisterStatusRow(requestId, "visits",
             new WorkshopPetStatusRow("棋社互动", $"{visits} 次", IconAsset: "chess", Accent: "#86D8FF"));
 
     private WorkshopCommand Nameplate(string requestId) =>
-        WorkshopPetUi.Register(requestId, "club_badge",
+        WorkshopPetUi.RegisterNameplate(requestId, "club_badge",
             new WorkshopPetNameplate(Subtitle: $"棋社成员 · {visits} 次互动", LogoAsset: "chess", Accent: "#86D8FF"));
 
     private static string DescribeOfficialSnapshot(JsonElement snapshot)
@@ -144,5 +144,4 @@ public sealed class DesktopClubMod : IWorkshopMod
         return $"当前豪格 {rank}，豪逸 {haoyi}，刀乐 {dollars.ToString("0.0", CultureInfo.InvariantCulture)}。";
     }
 
-    private static WorkshopCommand Say(string text) => new("bubble_say", Value: text);
 }

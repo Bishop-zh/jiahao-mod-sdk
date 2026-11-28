@@ -20,9 +20,9 @@ public sealed class ChessClubMod : IWorkshopMod
             WorkshopSettingsUi.ChangedEvent,
             WorkshopSettingsUi.ErrorEvent
         },
-        new[] { "host", "images", "input" })
+        new[] { WorkshopCapabilities.Host, WorkshopCapabilities.Images, WorkshopCapabilities.Input })
     {
-        ApiVersion = WorkshopSettingsUi.ApiVersion,
+        ApiVersion = WorkshopHost.TypedApiVersion,
         Assets = new[] { new WorkshopAsset("chess", "ChessClub.Chess.jpg") }
     };
 
@@ -46,7 +46,7 @@ public sealed class ChessClubMod : IWorkshopMod
         var pageId = @event.Fields.GetValueOrDefault("id", "");
         var controlId = @event.Fields.GetValueOrDefault("control_id", "");
         if (pageId == "club_settings" && controlId == "form_check")
-            return new[] { WorkshopHost.Request("read_saved_settings", "settings.list") };
+            return new[] { WorkshopSettings.List("read_saved_settings") };
 
         if (pageId == "club_settings" && controlId == "form_design")
             return new[] { WorkshopSettingsUi.Open("open_design", "club_design") };
@@ -57,7 +57,7 @@ public sealed class ChessClubMod : IWorkshopMod
             return new[]
             {
                 WorkshopSettingsUi.UpdateControl("update_design", "club_design", "design_status",
-                    new { Text = $"已通过公开 SDK 更新设计 {designUpdates} 次" })
+                    new WorkshopSettingsControlChanges { Text = $"已通过公开 SDK 更新设计 {designUpdates} 次" })
             };
         }
 
@@ -125,60 +125,60 @@ public sealed class ChessClubMod : IWorkshopMod
 
     private static WorkshopCommand[] FormStatus(string text, string requestId) => new[]
     {
-        WorkshopSettingsUi.UpdateControl(requestId, "club_settings", "form_status", new { Text = text })
+        WorkshopSettingsUi.UpdateControl(requestId, "club_settings", "form_status", new WorkshopSettingsControlChanges { Text = text })
     };
 
-    private static object FormTree() => new
+    private static WorkshopSettingsControl FormTree() => new("form_root", WorkshopSettingsControlType.Column)
     {
-        Id = "form_root", Type = "column", Width = 540,
-        Children = new object[]
+        Width = 540,
+        Children = new WorkshopSettingsControl[]
         {
-            new { Id = "form_title", Type = "label", Text = "棋社的个人设置", Tone = "title" },
-            new { Id = "form_hint", Type = "text", Text = "修改棋社选项后会自动保存。文本输入按 Enter 提交。" },
-            new { Id = "form_status", Type = "text", Text = "", Tone = "muted" },
-            new { Id = "form_check", Type = "button", Text = "检查保存的选项", Width = 260, Height = 44 },
-            new { Id = "form_design", Type = "button", Text = "打开设计工作台", Width = 260, Height = 44 }
+            new("form_title", WorkshopSettingsControlType.Label) { Text = "棋社的个人设置", Tone = WorkshopSettingsTone.Title },
+            new("form_hint", WorkshopSettingsControlType.Text) { Text = "修改棋社选项后会自动保存。文本输入按 Enter 提交。" },
+            new("form_status", WorkshopSettingsControlType.Text) { Text = "", Tone = WorkshopSettingsTone.Muted },
+            new("form_check", WorkshopSettingsControlType.Button) { Text = "检查保存的选项", Width = 260, Height = 44 },
+            new("form_design", WorkshopSettingsControlType.Button) { Text = "打开设计工作台", Width = 260, Height = 44 }
         }
     };
 
-    private static object DesignTree() => new
+    private static WorkshopSettingsControl DesignTree() => new("design_root", WorkshopSettingsControlType.Column)
     {
-        Id = "design_root", Type = "column", Width = 540,
-        Children = new object[]
+        Width = 540,
+        Children = new WorkshopSettingsControl[]
         {
-            new { Id = "design_title", Type = "label", Text = "棋社设计工作台", Tone = "title" },
-            new { Id = "design_art", Type = "image", AssetId = "chess", Width = 400, Height = 130, Fit = "contain" },
-            new
+            new("design_title", WorkshopSettingsControlType.Label) { Text = "棋社设计工作台", Tone = WorkshopSettingsTone.Title },
+            new("design_art", WorkshopSettingsControlType.Image) { AssetId = "chess", Width = 400, Height = 130, Fit = WorkshopSettingsImageFit.Contain },
+            new("design_canvas", WorkshopSettingsControlType.Canvas)
             {
-                Id = "design_canvas", Type = "canvas", Width = 480, Height = 72, Background = "#202632",
-                Primitives = new object[]
+                Width = 480, Height = 72, Background = "#202632",
+                Primitives = new WorkshopSettingsPrimitive[]
                 {
-                    new { Id = "canvas_text", Kind = "text", X = 16, Y = 32, Text = "棋社设计画布", Color = "#FFD278" }
+                    new("canvas_text", WorkshopSettingsPrimitiveKind.Text, 16, 32) { Text = "棋社设计画布", Color = "#FFD278" }
                 }
             },
-            new { Id = "design_status", Type = "label", Text = "等待设计操作", Tone = "accent" },
-            new { Id = "design_action", Type = "button", Text = "更新设计内容", Width = 260, Height = 44 }
+            new("design_status", WorkshopSettingsControlType.Label) { Text = "等待设计操作", Tone = WorkshopSettingsTone.Accent },
+            new("design_action", WorkshopSettingsControlType.Button) { Text = "更新设计内容", Width = 260, Height = 44 }
         }
     };
 
-    private static object SectionTree() => new
+    private static WorkshopSettingsControl SectionTree() => new("section_root", WorkshopSettingsControlType.Column)
     {
-        Id = "section_root", Type = "column", Width = 540,
-        Children = new object[]
+        Width = 540,
+        Children = new WorkshopSettingsControl[]
         {
-            new { Id = "section_title", Type = "label", Text = "来自棋社助手的显示区块", Tone = "title" },
-            new { Id = "section_text", Type = "text", Text = "这个区块插在原有的显示页面里。" }
+            new("section_title", WorkshopSettingsControlType.Label) { Text = "来自棋社助手的显示区块", Tone = WorkshopSettingsTone.Title },
+            new("section_text", WorkshopSettingsControlType.Text) { Text = "这个区块插在原有的显示页面里。" }
         }
     };
 
-    private static object RedrawTree() => new
+    private static WorkshopSettingsControl RedrawTree() => new("redraw_root", WorkshopSettingsControlType.Column)
     {
-        Id = "redraw_root", Type = "column", Width = 540,
-        Children = new object[]
+        Width = 540,
+        Children = new WorkshopSettingsControl[]
         {
-            new { Id = "redraw_title", Type = "label", Text = "棋社全页设计", Tone = "title" },
-            new { Id = "redraw_art", Type = "image", AssetId = "chess", Width = 440, Height = 160, Fit = "contain" },
-            new { Id = "redraw_hint", Type = "text", Text = "显示页的内容已由棋社助手重绘。上方的倍率和语言选项会保存到游戏设置。" }
+            new("redraw_title", WorkshopSettingsControlType.Label) { Text = "棋社全页设计", Tone = WorkshopSettingsTone.Title },
+            new("redraw_art", WorkshopSettingsControlType.Image) { AssetId = "chess", Width = 440, Height = 160, Fit = WorkshopSettingsImageFit.Contain },
+            new("redraw_hint", WorkshopSettingsControlType.Text) { Text = "显示页的内容已由棋社助手重绘。上方的倍率和语言选项会保存到游戏设置。" }
         }
     };
 }

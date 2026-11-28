@@ -4,11 +4,13 @@
 
 本指南介绍当前本地可信 C# 作者 API。使用 `Jiahao.ModSdk` 编译 Mod，启动游戏时显式选择生成的 DLL，并固定批准该文件的 SHA-256。可信代码以游戏进程权限执行。宿主通过经过校验的请求提供下列操作。
 
+编写新 Mod 时，先查阅 [C# 方法签名和参数](csharp-api.md)。本文记录宿主回调、权限、配额和底层字段。
+
 <a id="requests-and-results"></a>
 
 ## 请求与结果
 
-在 `Describe()` 中声明 `host` 能力和 `host_result` 事件。从 `OnEvent()` 返回 `WorkshopHost.Request(requestId, operation, arguments)`。宿主在后续帧执行排队请求，再发送 `host_result`。
+在 `Describe()` 中声明 `WorkshopCapabilities.Host` 和 `WorkshopEvents.HostResult`。从 `OnEvent()` 返回具名 C# 方法创建的命令。宿主在后续帧执行排队请求，再发送 `host_result`。
 `WorkshopHost.TryReadResult()` 提供 `RequestId`、`Operation`、`Ok`、`Error` 和 `Data`，其中 `Data` 是独立的 `JsonElement` 对象。请求失败时返回错误码和空数据对象。请求记录的属性名使用 snake_case。
 
 ```csharp
@@ -20,24 +22,27 @@ public sealed class CommunityExample : IWorkshopMod
 {
     public WorkshopModDefinition Describe() => new(
         "community_example", "社区示例", "由 Mod 管理的背包", true,
-        new[] { "mode_start", "mode_select", "host_result" }, new[] { "host" });
+        new[] { WorkshopEvents.ModeStart, WorkshopEvents.HostResult },
+        new[] { WorkshopCapabilities.Host })
+    {
+        ApiVersion = WorkshopHost.TypedApiVersion
+    };
 
     public IReadOnlyList<WorkshopCommand> OnEvent(WorkshopEvent ev)
     {
-        if (ev.Name == "mode_start")
+        if (ev.Name == WorkshopEvents.ModeStart)
             return new[]
             {
-                new WorkshopCommand("mode_title", Value: "社区示例"),
-                WorkshopHost.Request("register_token", "inventory.register",
-                    new { Id = "token", Name = "Token", StackLimit = 99 })
+                WorkshopMode.SetTitle("社区示例"),
+                WorkshopInventory.Register("register_token", id: "token", name: "社区代币", stackLimit: 99)
             };
         if (WorkshopHost.TryReadResult(ev, out var result))
         {
             if (!result.Ok)
-                return new[] { new WorkshopCommand("mode_text", Value: result.Error) };
+                return new[] { WorkshopMode.SetText(result.Error) };
             if (result.RequestId == "register_token")
-                return new[] { WorkshopHost.Request("read_inventory", "inventory.list") };
-            return new[] { new WorkshopCommand("mode_text", Value: result.Data.GetRawText()) };
+                return new[] { WorkshopInventory.List("read_inventory") };
+            return new[] { WorkshopMode.SetText(result.Data.GetRawText()) };
         }
         return Array.Empty<WorkshopCommand>();
     }
@@ -76,7 +81,7 @@ public sealed class CommunityExample : IWorkshopMod
 
 物品和商品定义的输入 ID 是本地 ID，长度为 1–64，可包含小写 ASCII 字母、数字、`.`、`_` 或 `-`，并以字母或数字开头。宿主返回带命名空间的 ID，例如 `sdk:community_example:token`。后续请求仍传入原始本地 ID。重复注册同一定义具有幂等性，修改已有物品或商品定义会返回 `definition_conflict`。每个目录最多支持 64 项物品定义和 64 项商品。
 
-资金、背包、送礼、换装和工作变更接受可选的 `request_id`。重试同一业务动作时应提供稳定 ID，语法与社区物品和商品的小写 ID 一致。宿主按 Mod、操作和该 ID 划分事务回执。省略或传入空值时，宿主自动生成事务 ID。外层 `WorkshopHost.Request` 的 ID 独立用于关联响应。
+资金、背包、送礼、换装和工作变更接受可选的 `request_id`。重试同一业务动作时应提供稳定 ID，语法与社区物品和商品的小写 ID 一致。宿主按 Mod、操作和该 ID 划分事务回执。省略或传入空值时，宿主自动生成事务 ID。C# 方法中的 `requestId` 用于关联响应，`transactionId` 用于事务去重。
 
 | 操作 | 参数 | 成功数据 |
 | --- | --- | --- |

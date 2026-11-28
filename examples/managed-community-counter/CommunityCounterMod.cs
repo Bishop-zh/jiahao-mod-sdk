@@ -12,34 +12,42 @@ public sealed class CommunityCounterMod : IWorkshopMod
 
     public WorkshopModDefinition Describe() => new(
         "community_counter", "社区售货台", "在独立的社区存档购买收藏品并查看库存。", true,
-        new[] { "mode_start", "mode_select", WorkshopHost.ResultEvent, "window_action", "window_closed", "menu_action" },
-        new[] { WorkshopHost.Capability });
+        new[]
+        {
+            WorkshopEvents.ModeStart,
+            WorkshopEvents.ModeSelect,
+            WorkshopHost.ResultEvent,
+            WorkshopEvents.WindowAction,
+            WorkshopEvents.WindowClosed,
+            WorkshopEvents.MenuAction
+        },
+        new[] { WorkshopHost.Capability })
+    {
+        ApiVersion = WorkshopHost.TypedApiVersion
+    };
 
     public IReadOnlyList<WorkshopCommand> OnEvent(WorkshopEvent @event)
     {
         if (WorkshopHost.TryReadResult(@event, out var result)) return OnResult(result);
         switch (@event.Name)
         {
-            case "mode_start":
+            case WorkshopEvents.ModeStart:
                 return [
-                    new("mode_page", "counter", "社区售货台"),
-                    new("mode_text", Value: "正在准备货架…"),
-                    WorkshopHost.Request("register_item", "inventory.register", new
-                    {
-                        Id = "postcard", Name = "社区明信片", StackLimit = 99
-                    }),
-                    WorkshopHost.Request("register_menu", "menu.register", new { Id = "refresh", Label = "刷新库存" })
+                    WorkshopMode.ShowPage("counter", "社区售货台"),
+                    WorkshopMode.SetText("正在准备货架…"),
+                    WorkshopInventory.Register("register_item", "postcard", "社区明信片", stackLimit: 99),
+                    WorkshopMenu.RegisterAction("register_menu", "refresh", "刷新库存")
                 ];
-            case "mode_select" when ready:
+            case WorkshopEvents.ModeSelect when ready:
                 return @event.Fields.GetValueOrDefault("choice_id") switch
                 {
-                    "buy" => [.. View("正在购买…", allowBuy: false), WorkshopHost.Request("buy_item", "shop.purchase", new { OfferId = "postcards" })],
-                    "inventory" => [.. View(Summary), WorkshopHost.Request("open_inventory", "inventory.list")],
+                    "buy" => [.. View("正在购买…", allowBuy: false), WorkshopShop.Purchase("buy_item", "postcards")],
+                    "inventory" => [.. View(Summary), WorkshopInventory.List("open_inventory")],
                     _ => []
                 };
-            case "window_action" or "menu_action" when inventoryOpen && @event.Fields.GetValueOrDefault("action_id") == "refresh":
-                return [WorkshopHost.Request("refresh_inventory", "inventory.list")];
-            case "window_closed":
+            case WorkshopEvents.WindowAction or WorkshopEvents.MenuAction when inventoryOpen && @event.Fields.GetValueOrDefault("action_id") == "refresh":
+                return [WorkshopInventory.List("refresh_inventory")];
+            case WorkshopEvents.WindowClosed:
                 inventoryOpen = false;
                 return [];
             default:
@@ -53,20 +61,22 @@ public sealed class CommunityCounterMod : IWorkshopMod
         switch (result.RequestId)
         {
             case "register_item":
-                return [WorkshopHost.Request("register_offer", "shop.register", new { Id = "postcards", ItemId = "postcard", PriceTenths = 50 })];
+                return [WorkshopShop.Register("register_offer", "postcards", "postcard", priceTenths: 50)];
             case "register_offer":
                 ready = true;
                 return View(Summary);
             case "buy_item":
-                return [.. View("已购买一张社区明信片。"), WorkshopHost.Request("after_purchase", "inventory.list")];
+                return [.. View("已购买一张社区明信片。"), WorkshopInventory.List("after_purchase")];
             case "open_inventory" or "refresh_inventory" or "after_purchase":
                 quantity = ReadQuantity(result.Data);
                 return result.RequestId == "open_inventory" || inventoryOpen
-                    ? [WorkshopHost.Request("show_inventory", result.RequestId == "open_inventory" ? "window.open" : "window.update", new
-                    {
-                        Id = "postcards", Title = "社区库存", Text = $"社区明信片 × {quantity}",
-                        Actions = new[] { new { Id = "refresh", Label = "刷新库存" } }
-                    })]
+                    ? [result.RequestId == "open_inventory"
+                        ? WorkshopWindows.Open("show_inventory", "postcards", title: "社区库存",
+                            text: $"社区明信片 × {quantity}",
+                            actions: new[] { new WorkshopWindowAction("refresh", "刷新库存") })
+                        : WorkshopWindows.Update("show_inventory", "postcards", title: "社区库存",
+                            text: $"社区明信片 × {quantity}",
+                            actions: new[] { new WorkshopWindowAction("refresh", "刷新库存") })]
                     : [];
             case "show_inventory":
                 inventoryOpen = true;
@@ -78,10 +88,10 @@ public sealed class CommunityCounterMod : IWorkshopMod
 
     private WorkshopCommand[] View(string text, bool allowBuy = true)
     {
-        if (!ready) return [new("mode_text", Value: text)];
+        if (!ready) return [WorkshopMode.SetText(text)];
         return allowBuy
-            ? [new("mode_text", Value: text), new("mode_choice", "buy", "购买一张"), new("mode_choice", "inventory", "打开库存")]
-            : [new("mode_text", Value: text), new("mode_choice", "inventory", "打开库存")];
+            ? [WorkshopMode.SetText(text), WorkshopMode.AddChoice("buy", "购买一张"), WorkshopMode.AddChoice("inventory", "打开库存")]
+            : [WorkshopMode.SetText(text), WorkshopMode.AddChoice("inventory", "打开库存")];
     }
 
     private static int ReadQuantity(JsonElement data)

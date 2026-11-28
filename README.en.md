@@ -18,6 +18,14 @@ The [host API reference](host-api.en.md) documents the request operations and ev
 Use a compatible Jiahao build that includes this host API. Public SDK source
 availability and a Steam game update are separate delivery steps.
 
+<a id="c-api"></a>
+
+## C# API
+
+Use the SDK methods for each feature. For example, `WorkshopInventory.Grant` grants an item, `WorkshopMenu.RegisterTree` adds a nested menu, and `WorkshopPetUi.RegisterQuickButton` adds a pet shortcut. The SDK builds an XML documentation file for IDE signature help. New named methods require a host with SDK API 1.4.0.
+
+[C# signatures and parameter guide (Chinese)](csharp-api.md) · [Host result fields and events (English)](host-api.en.md)
+
 ## Build
 
 Install the .NET 8 SDK or a newer .NET SDK with .NET 8 targeting support. From the repository root, run:
@@ -48,8 +56,7 @@ For a new mod, copy the example project or reference `Jiahao.ModSdk.dll` from a 
 | [Night Shift](examples/managed-night-shift/README.md) | Supply and work policies in an isolated community world |
 | [Soft 17](examples/managed-blackjack/README.md) | Change the offline Blackjack dealer rule |
 
-The Chess Club example requires a game build with Settings UI API `1.3.0` and
-the native button compatibility fixes. Its `design` surface targets the existing
+The Chess Club example uses named methods and requires a game build with SDK API `1.4.0`. Its `design` surface targets the existing
 Display & Language page. The [Settings UI reference](host-api.en.md#authoring-settings-and-display-pages)
 lists the supported registrations, official settings, and events.
 

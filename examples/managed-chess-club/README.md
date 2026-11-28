@@ -1,6 +1,8 @@
 # 棋社助手
 
-这个独立 C# Mod 在嘉豪设置窗口中添加「棋社设置」和「棋社设计」，演示 SDK 1.3 的设置与页面扩展。
+本例要求游戏提供 SDK API 1.4.0，并在 `Describe()` 中通过 `WorkshopHost.TypedApiVersion` 声明。方法和参数的中文说明可在 IDE 提示中查看。
+
+这个独立 C# Mod 在嘉豪设置窗口中添加「棋社设置」和「棋社设计」，通过具名 C# 方法和强类型控件演示设置与页面扩展。
 
 - 棋社设置保存开关、整数和昵称，并绑定游戏的「显示台词气泡」选项。昵称按 Enter 提交。
 - 棋社设计展示 DLL 内嵌图片和固定画布，「更新设计内容」修改已挂载控件。
@@ -30,7 +32,7 @@ scripts/launch_jiahao_latest.sh --restart -- --trusted-workshop-mods \
   "--workshop-sha256=<approved-sha256>"
 ```
 
-宿主需要提供 SDK 1.3 的 `settings_ui.*` 接口。实际支持情况取决于安装的游戏版本。启动后自动打开棋社设置，也可以通过设置页头的 Mod 选择框切换页面。
+宿主需要提供 SDK API 1.4.0 及其对应的具名方法。实际支持情况取决于安装的游戏版本。启动后自动打开棋社设置，也可以通过设置页头的 Mod 选择框切换页面。
 
 `mod_loaded` 依次注册设置和页面，每步等待 `host_result`。点击通过 `settings_ui_action` 进入 C#，保存成功和失败分别通过 `settings_ui_changed`、`settings_ui_error` 更新页面状态。设置保存由宿主完成，新增页面和覆盖在 Mod 停用时由宿主清理。参见[设置与设计 API](../../host-api.md#authoring-settings-and-display-pages)。
 

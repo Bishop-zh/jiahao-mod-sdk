@@ -11,30 +11,28 @@ public sealed class OfficialPanelMod : IWorkshopMod
 
     public WorkshopModDefinition Describe() => new(
         "official_panel", "背包社区页", "在背包窗口添加自己的按钮和输入框。", false,
-        new[] { WorkshopHost.LoadedEvent, WorkshopHost.ResultEvent, "window_extension_action", "window_extension_submit" },
-        new[] { WorkshopHost.Capability });
+        new[] { WorkshopHost.LoadedEvent, WorkshopHost.ResultEvent, WorkshopEvents.WindowExtensionAction, WorkshopEvents.WindowExtensionSubmit },
+        new[] { WorkshopHost.Capability })
+    {
+        ApiVersion = WorkshopHost.TypedApiVersion
+    };
 
     public IReadOnlyList<WorkshopCommand> OnEvent(WorkshopEvent @event)
     {
         if (@event.Name == WorkshopHost.LoadedEvent)
-            return [WorkshopHost.Request("register_panel", "window_extension.register", new
-            {
-                Id = PanelId,
-                FeatureId = "inventory",
-                Title = "社区手记",
-                Text = "正在准备社区手记…",
-                Actions = new[] { new { Id = "mark", Label = "标记一次" } },
-                Inputs = new[] { new { Id = "note", Label = "手记名称", Placeholder = "输入名称后按回车" } }
-            })];
+            return [WorkshopWindowExtensions.Register("register_panel", PanelId,
+                WorkshopWindowTarget.Inventory, "社区手记", text: "正在准备社区手记…",
+                actions: new[] { new WorkshopExtensionAction("mark", "标记一次") },
+                inputs: new[] { new WorkshopExtensionInput("note", "手记名称", "输入名称后按回车") })];
         if (WorkshopHost.TryReadResult(@event, out var result))
             return result.Ok && result.RequestId == "register_panel" ? UpdatePanel() : [];
         if (@event.Fields.GetValueOrDefault("extension_id") != PanelId) return [];
-        if (@event.Name == "window_extension_action" && @event.Fields.GetValueOrDefault("action_id") == "mark")
+        if (@event.Name == WorkshopEvents.WindowExtensionAction && @event.Fields.GetValueOrDefault("action_id") == "mark")
         {
             marks = checked(marks + 1);
             return UpdatePanel();
         }
-        if (@event.Name == "window_extension_submit" && @event.Fields.GetValueOrDefault("input_id") == "note")
+        if (@event.Name == WorkshopEvents.WindowExtensionSubmit && @event.Fields.GetValueOrDefault("input_id") == "note")
         {
             note = @event.Fields.GetValueOrDefault("text", "").Trim();
             if (note.Length == 0) note = "社区明信片";
@@ -44,9 +42,6 @@ public sealed class OfficialPanelMod : IWorkshopMod
     }
 
     private WorkshopCommand[] UpdatePanel() =>
-        [WorkshopHost.Request("update_panel", "window_extension.update", new
-        {
-            Id = PanelId,
-            Text = $"{note} · 本次已标记 {marks} 次。"
-        })];
+        [WorkshopWindowExtensions.Update("update_panel", PanelId,
+            text: $"{note} · 本次已标记 {marks} 次。")];
 }

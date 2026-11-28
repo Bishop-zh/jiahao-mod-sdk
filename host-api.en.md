@@ -7,11 +7,11 @@ This guide describes the current local trusted C# author API. Compile against
 starting the game. Trusted code executes with the game's process privileges.
 The host supplies the operations below through validated requests.
 
+See the [named C# methods and parameters](csharp-api.md) for method signatures. This guide describes the host payloads, results, and limits.
+
 ## Requests and results
 
-Declare the `host` capability and the `host_result` event in `Describe()`.
-Return `WorkshopHost.Request(requestId, operation, arguments)` from `OnEvent()`.
-The host executes queued requests on a later frame and sends `host_result`.
+Declare `WorkshopCapabilities.Host` and `WorkshopEvents.HostResult` in `Describe()`. Return commands from named C# methods in `OnEvent()`. The host executes the queued requests and emits `host_result` on later frames.
 `WorkshopHost.TryReadResult()` yields `RequestId`, `Operation`, `Ok`, `Error`,
 and `Data`, a detached `JsonElement` object. A failed request has an error code
 and an empty data object. Property names in request records use snake_case.
@@ -25,24 +25,27 @@ public sealed class CommunityExample : IWorkshopMod
 {
     public WorkshopModDefinition Describe() => new(
         "community_example", "Community example", "An author-owned inventory", true,
-        new[] { "mode_start", "mode_select", "host_result" }, new[] { "host" });
+        new[] { WorkshopEvents.ModeStart, WorkshopEvents.HostResult },
+        new[] { WorkshopCapabilities.Host })
+    {
+        ApiVersion = WorkshopHost.TypedApiVersion
+    };
 
     public IReadOnlyList<WorkshopCommand> OnEvent(WorkshopEvent ev)
     {
-        if (ev.Name == "mode_start")
+        if (ev.Name == WorkshopEvents.ModeStart)
             return new[]
             {
-                new WorkshopCommand("mode_title", Value: "Community example"),
-                WorkshopHost.Request("register_token", "inventory.register",
-                    new { Id = "token", Name = "Token", StackLimit = 99 })
+                WorkshopMode.SetTitle("Community example"),
+                WorkshopInventory.Register("register_token", id: "token", name: "Community token", stackLimit: 99)
             };
         if (WorkshopHost.TryReadResult(ev, out var result))
         {
             if (!result.Ok)
-                return new[] { new WorkshopCommand("mode_text", Value: result.Error) };
+                return new[] { WorkshopMode.SetText(result.Error) };
             if (result.RequestId == "register_token")
-                return new[] { WorkshopHost.Request("read_inventory", "inventory.list") };
-            return new[] { new WorkshopCommand("mode_text", Value: result.Data.GetRawText()) };
+                return new[] { WorkshopInventory.List("read_inventory") };
+            return new[] { WorkshopMode.SetText(result.Data.GetRawText()) };
         }
         return Array.Empty<WorkshopCommand>();
     }
@@ -108,7 +111,7 @@ Financial, inventory, gift, wardrobe and work mutations accept an optional
 Use the same lower-case ID syntax as community item and offer IDs.
 The host namespaces its transaction receipt by Mod, operation and that ID.
 If omitted or empty, the host generates an ID for the transaction. The outer
-`WorkshopHost.Request` ID correlates responses independently.
+`requestId` correlates responses. The optional `transactionId` identifies a transaction for deduplication.
 
 | Operation | Arguments | Successful data |
 | --- | --- | --- |

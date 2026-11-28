@@ -27,9 +27,32 @@ scripts/launch_jiahao_latest.sh --restart -- --trusted-workshop-mods \
   "--workshop-sha256=<approved-sha256>"
 ```
 
-宿主须同时提供 SDK 1.3 的 `menu.register_tree` 和 `pet_ui.*` 接口。运行支持情况以实际游戏版本为准。
+示例声明 `WorkshopHost.TypedApiVersion`（`1.4.0`），宿主须支持该 API 版本以及菜单树和桌宠界面接口。
 
-`mod_loaded` 逐项注册菜单和界面，每一步等待 `host_result`。`menu_action` 和 `pet_ui_action` 根据所属菜单或按钮分发到 C#，再通过相同注册 ID 更新状态行与名牌。资源通过 `WorkshopAsset` 声明，宿主负责解码、排版、缩放和停用清理。
+示例直接使用这些具名 C# 方法。
+
+| 方法 | 在示例中的用途 |
+| --- | --- |
+| `WorkshopMenu.RegisterTree(...)` | 注册主菜单和 `WorkshopMenuTarget.Hoho` 分区的多级菜单树 |
+| `WorkshopPetUi.RegisterQuickButton(...)` | 注册棋盘快捷按钮 |
+| `WorkshopPetUi.OverrideOfficialButton(...)` | 修改官方对话按钮的图标和提示 |
+| `WorkshopPetUi.RegisterStatusRow(...)` | 添加互动计数和豪逸快照，使用相同 ID 更新显示值 |
+| `WorkshopPetUi.RegisterNameplate(...)` | 注册 Logo 和名牌副标题，使用相同 ID 更新互动次数 |
+| `WorkshopPetUi.Snapshot(...)` | 读取正式豪逸、刀乐、豪格与奖励倒计时 |
+
+各方法的 `requestId` 用来关联后续 `host_result`，`id` 是该 Mod 拥有的注册项 ID，`spec` 使用明确的数据类型并提供各字段的中文 IDE 提示。需要主动移除控件时，可分别调用 `RemoveQuickButton`、`RemoveStatusRow` 和 `RemoveNameplate`。
+
+```csharp
+WorkshopPetUi.RegisterQuickButton("add_club_button", "club_button",
+    new WorkshopPetButton("棋社", ActionId: "record_visit", IconAsset: "chess"));
+WorkshopPetUi.RegisterStatusRow("show_visits", "visits",
+    new WorkshopPetStatusRow("棋社互动", "1 次"));
+WorkshopPetUi.RegisterNameplate("show_badge", "club_badge",
+    new WorkshopPetNameplate(Subtitle: "棋社成员", LogoAsset: "chess"));
+WorkshopPetUi.RemoveQuickButton("remove_club_button", "club_button");
+```
+
+这些方法创建请求命令，由 `OnEvent` 返回后交给宿主执行。上面的片段展示各个调用签名。完整示例在 `mod_loaded` 中逐项注册菜单和界面，每一步等待 `host_result`。`menu_action` 和 `pet_ui_action` 根据所属菜单或按钮分发到 C#，再通过相同注册 ID 更新状态行与名牌。资源通过 `WorkshopAsset` 声明，宿主负责解码、排版、缩放和停用清理。
 
 本例使用共享名牌样式。自定义 `Title` 时还须提供 `CharacterId`，该称号只在同一 Mod 拥有的 SDK 角色处于启用状态时显示。共享样式可提供 Logo、副标题、底图与强调色。
 

@@ -10,6 +10,12 @@
 
 `WorkshopSettingsUi` 支持在设置窗口添加持久化设置、设计页和区块，修改官方控件或替换整个页面。请求与事件详见[宿主 API 文档](host-api.md)。运行 Mod 需要包含对应接口的嘉豪版本，Steam 游戏版本按独立流程发布。
 
+## C# 调用
+
+按业务选择方法。例如 `WorkshopInventory.Grant` 发放社区物品，`WorkshopMenu.RegisterTree` 注册多级菜单，`WorkshopPetUi.RegisterQuickButton` 添加桌宠按钮。方法参数可以直接通过 IDE 补全查看。新增具名方法需要支持 SDK API 1.4.0 的游戏版本。
+
+[C# 方法签名和参数](csharp-api.md) · [宿主回调和数据字段](host-api.md)
+
 ## 构建
 
 安装 .NET 8 SDK 或支持以 .NET 8 为目标框架的更新版 SDK，然后在仓库根目录运行。
@@ -20,7 +26,7 @@ dotnet build examples/managed-community-counter/CommunityCounterMod.csproj -c Re
 
 构建会生成以下文件。
 
-- `sdk/bin/Release/net8.0/Jiahao.ModSdk.dll`
+- `sdk/bin/Release/net8.0/Jiahao.ModSdk.dll` 和 IDE 参数文档 `Jiahao.ModSdk.xml`
 - `examples/managed-community-counter/bin/Release/net8.0/Jiahao.Example.CommunityCounterMod.dll`
 
 新建 Mod 时，可以复制示例项目，也可以在 .NET 8 类库中引用 `Jiahao.ModSdk.dll`。游戏负责在运行时提供 SDK 程序集。打包时放入自己编译的插件 DLL 即可。
@@ -42,7 +48,7 @@ dotnet build examples/managed-community-counter/CommunityCounterMod.csproj -c Re
 | [夜班](examples/managed-night-shift/README.md) | 在独立社区世界里调整补给和工作规则 |
 | [软 17](examples/managed-blackjack/README.md) | 修改离线二十一点的庄家规则 |
 
-棋社助手需要提供设置 UI API `1.3.0` 和原生按钮兼容修复的游戏版本。其 `design` 扩展目标对应现有的「显示与语言」页面。[设置与设计 API](host-api.md#authoring-settings-and-display-pages)列出了可注册的内容、官方设置及事件。
+棋社助手使用具名方法，需要 SDK API `1.4.0` 的游戏版本。其 `design` 扩展目标对应现有的「显示与语言」页面。[设置与设计 API](host-api.md#authoring-settings-and-display-pages)列出了可注册的内容、官方设置及事件。
 
 构建其他示例时，指定相应的 `.csproj`。贴图画廊通过 `-p:WorkshopTexture=/absolute/path/to/your.png` 接收作者提供的 PNG。动画桌宠通过 `PetIdleFrame` 和 `PetStepFrame` 接收两张尺寸相同的 PNG 帧。
 
