@@ -64,6 +64,21 @@ public static class WorkshopEvents
     /// <summary>Mod 独立窗口关闭时触发。Fields 包含 window_id 和 reason。</summary>
     public const string WindowClosed = "window_closed";
 
+    /// <summary>独立画布窗口的画布大小或缩放发生变化。使用 WorkshopCanvasWindows.TryReadResized 读取。</summary>
+    public const string CanvasWindowResized = "canvas_window_resized";
+
+    /// <summary>独立窗口画布的鼠标按下或抬起。字段为 window_id、session_id、layout_revision、action、pressed、x、y。</summary>
+    public const string CanvasWindowPointer = "canvas_window_pointer";
+
+    /// <summary>独立画布窗口的计时事件。字段为 window_id、session_id、delta、elapsed，时间单位为秒。</summary>
+    public const string CanvasWindowTick = "canvas_window_tick";
+
+    /// <summary>独立画布窗口关闭。字段为 window_id、session_id、reason。</summary>
+    public const string CanvasWindowClosed = "canvas_window_closed";
+
+    /// <summary>开放的宿主配置组的实际值或状态发生变化。字段为 group，可用 WorkshopHostSettings.GetGroup 重读快照。</summary>
+    public const string HostSettingsChanged = "host_settings_changed";
+
     /// <summary>玩家点击 Mod 菜单动作时触发。Fields 包含 action_id，菜单树动作还包含 menu_id。</summary>
     public const string MenuAction = "menu_action";
 

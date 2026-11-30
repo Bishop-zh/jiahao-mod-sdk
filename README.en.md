@@ -20,9 +20,11 @@ availability and a Steam game update are separate delivery steps.
 
 <a id="c-api"></a>
 
+[Draft host extensions (API 1.5.0)](host-extensions.md) cover standalone canvas windows, visual effect instances, and grouped host settings. The [play window example](examples/managed-play-window/README.md) requires a matching game build.
+
 ## C# API
 
-Use the SDK methods for each feature. For example, `WorkshopInventory.Grant` grants an item, `WorkshopMenu.RegisterTree` adds a nested menu, and `WorkshopPetUi.RegisterQuickButton` adds a pet shortcut. The SDK builds an XML documentation file for IDE signature help. New named methods require a host with SDK API 1.4.0.
+Use the SDK methods for each feature. For example, `WorkshopInventory.Grant` grants an item, `WorkshopMenu.RegisterTree` adds a nested menu, and `WorkshopPetUi.RegisterQuickButton` adds a pet shortcut. The SDK builds an XML documentation file for IDE signature help. Each method and Mod declares its minimum host API version; existing SDK methods remain available on compatible older game builds.
 
 [C# signatures and parameter guide (Chinese)](csharp-api.md) · [Host result fields and events (English)](host-api.en.md)
 

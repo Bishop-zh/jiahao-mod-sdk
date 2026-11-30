@@ -9,6 +9,8 @@ The host supplies the operations below through validated requests.
 
 See the [named C# methods and parameters](csharp-api.md) for method signatures. This guide describes the host payloads, results, and limits.
 
+[Draft API 1.5.0 host extensions](host-extensions.md) specify standalone canvas windows, visual effect instances, and grouped host settings.
+
 ## Requests and results
 
 Declare `WorkshopCapabilities.Host` and `WorkshopEvents.HostResult` in `Describe()`. Return commands from named C# methods in `OnEvent()`. The host executes the queued requests and emits `host_result` on later frames.
