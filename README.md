@@ -10,9 +10,11 @@
 
 `WorkshopSettingsUi` 支持在设置窗口添加持久化设置、设计页和区块，修改官方控件或替换整个页面。请求与事件详见[宿主 API 文档](host-api.md)。运行 Mod 需要包含对应接口的嘉豪版本，Steam 游戏版本按独立流程发布。
 
+配套的嘉豪测试构建可联调[独立画布窗口、画面特效实例和宿主配置组（API 1.5.0 草案）](host-extensions.md)。[夜场牌局](examples/managed-play-window/README.md)演示从 HOHO 打开独立画布。
+
 ## C# 调用
 
-按业务选择方法。例如 `WorkshopInventory.Grant` 发放社区物品，`WorkshopMenu.RegisterTree` 注册多级菜单，`WorkshopPetUi.RegisterQuickButton` 添加桌宠按钮。方法参数可以直接通过 IDE 补全查看。新增具名方法需要支持 SDK API 1.4.0 的游戏版本。
+按业务选择方法。例如 `WorkshopInventory.Grant` 发放社区物品，`WorkshopMenu.RegisterTree` 注册多级菜单，`WorkshopPetUi.RegisterQuickButton` 添加桌宠按钮。方法参数可以直接通过 IDE 补全查看。1.4.0 中新增的具名方法需要相应 API 版本的游戏构建。
 
 [C# 方法签名和参数](csharp-api.md) · [宿主回调和数据字段](host-api.md)
 

@@ -76,6 +76,7 @@ public static class WorkshopMode
 }
 
 /// <summary>绘制 640 × 240 的玩法画布。须声明 canvas 能力，绘制同一 ID 会替换原图元。</summary>
+/// <remarks>文档中的 640 × 240 是通用玩法页尺寸。传给 WorkshopCanvasWindows.Draw 时，使用窗口布局回执中的内容区尺寸。</remarks>
 public static class WorkshopCanvas
 {
     /// <summary>清空所有画布图元并设置背景色。</summary>

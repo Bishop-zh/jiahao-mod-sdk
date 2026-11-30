@@ -5,7 +5,9 @@
 按业务类查找可直接调用的 C# 方法。签名列包含参数类型和默认值，具体取值、单位与回调结果列在同一行。
 项目引用 `Jiahao.ModSdk.dll` 时，把同目录生成的 `Jiahao.ModSdk.xml` 一起保留，IDE 补全会显示相同的中文参数提示。
 
-新增方法要求宿主 SDK API 1.4.0。使用这些方法的 Mod 应在 `Describe()` 中声明 `ApiVersion = WorkshopHost.TypedApiVersion`。
+使用 1.4.0 中新增的具名方法时，应在 `Describe()` 声明 `ApiVersion = WorkshopHost.TypedApiVersion`。
+
+拟议 API 1.5.0 新增 `WorkshopCanvasWindows`、`WorkshopVisualEffects` 和 `WorkshopHostSettings`。使用时在 `Describe()` 声明 `ApiVersion = WorkshopHost.ApiVersion15`。参数、事件和回执见[扩展协议草案](host-extensions.md)。
 
 ## 调用和回调
 
@@ -23,6 +25,7 @@ return [WorkshopInventory.Grant("reward", itemId: "postcard", quantity: 2)];
 ## 按功能查找
 
 - [宿主发现与依赖](#host-discovery)
+- [宿主扩展 API 1.5.0 草案](#host-extensions-15)
 - [宿主方法补丁](#typed-method-patches)
 - [社区档案、物品与交易](#community-economy)
 - [角色、对白、动作与任务](#authored-content)
@@ -69,6 +72,50 @@ return [WorkshopInventory.Grant("reward", itemId: "postcard", quantity: 2)];
 | `WorkshopCommand ListMethods(string requestId)` | 列出允许打补丁的宿主方法及补丁阶段。 | 请求命令。成功回调含 `methods` 和 `stages`。 |
 | `WorkshopCommand GetStatus(string requestId)` | 读取当前 Mod 的补丁失败记录。 | 请求命令。成功回调的 `failures` 中每条记录含补丁 ID、方法、阶段及错误。 |
 
+<a id="host-extensions-15"></a>
+
+## 宿主扩展 API 1.5.0 草案
+
+以下客户端封装要求支持对应操作的嘉豪宿主。它们提供通用构件；可用模板、目标层和配置组由游戏目录决定。完整请求字段和生命周期见[宿主扩展协议](host-extensions.md)。
+
+### `WorkshopCanvasWindows`
+
+可从 HOHO 菜单、快捷按钮或其他 Mod 事件打开独立画布窗口，适用于牌桌、预览器和交互工具。`WorkshopCanvas.Draw` 的图元坐标采用 `layout.ContentSize`。
+
+| 方法签名 | 用途和参数 | 执行结果 |
+| --- | --- | --- |
+| `WorkshopCommand Open(string requestId, string windowId, string title, WorkshopCanvasWindowSize preferredSize, WorkshopCanvasWindowSize minimumSize)` | 打开或聚焦当前 Mod 同 ID 窗口；宿主返回实际内容尺寸和新会话令牌。 | `canvas_window.open` 回执；用 `TryReadOpened` 读取布局。 |
+| `WorkshopCommand Draw(string requestId, WorkshopCanvasWindowLayout layout, IReadOnlyList<WorkshopCommand> commands)` | 把 `WorkshopCanvas` 图元绘制到指定会话和布局版本。 | `canvas_window.draw` 回执；旧会话或布局被拒绝。 |
+| `WorkshopCommand SetTicks(string requestId, WorkshopCanvasWindowSession session, int frequencyHz)` | 按指定频率启用计时；传 `0` 停止。需声明 timers 能力。 | `canvas_window.set_ticks` 回执及实际频率。 |
+| `WorkshopCommand Close(string requestId, WorkshopCanvasWindowSession session)` | 关闭指定会话。 | `canvas_window.close` 回执。 |
+| `bool TryReadOpened(WorkshopHostResult result, out WorkshopCanvasWindowLayout layout)` | 读取打开或聚焦回执中的实际布局。 | 布局合法时为 true。 |
+| `bool TryReadResized(WorkshopEvent @event, out WorkshopCanvasWindowLayout layout)` | 读取尺寸或缩放变化后的布局。 | 布局事件合法时为 true。 |
+| `bool TryReadSession(WorkshopEvent @event, out WorkshopCanvasWindowSession session)` | 读取窗口事件的窗口 ID 和会话 ID。 | 事件属于独立画布窗口时为 true。 |
+
+### `WorkshopVisualEffects`
+
+模板和参数范围由 `ListTemplates` 返回；实例属于当前 Mod，并使用独立快捷按钮或其他 Mod 界面控制。
+
+| 方法签名 | 用途和参数 | 执行结果 |
+| --- | --- | --- |
+| `WorkshopCommand ListTemplates(string requestId, int offset = 0)` | 分页读取效果模板、目标层和参数描述。 | 模板目录和下一页偏移。 |
+| `WorkshopCommand ListInstances(string requestId, int offset = 0)` | 分页读取当前 Mod 的效果实例。 | 实例快照和下一页偏移。 |
+| `WorkshopCommand Create(string requestId, string id, string template, string target, IReadOnlyDictionary<string, object>? parameters = null)` | 从模板创建默认关闭的归属实例。 | 实例快照。 |
+| `WorkshopCommand UpdateParameters(string requestId, string id, IReadOnlyDictionary<string, object> parameters)` | 原子更新多个效果参数。 | 应用后的实例快照。 |
+| `WorkshopCommand SetEnabled(string requestId, string id, bool enabled)` | 请求切换效果，并以宿主回执为准更新界面状态。 | 实际启用状态和实例快照。 |
+| `WorkshopCommand Remove(string requestId, string id)` | 移除当前 Mod 的实例。 | 已移除的实例 ID。 |
+
+### `WorkshopHostSettings`
+
+可扩展官方只读设置目录或成组覆盖，不为每个业务领域设计一套专用方法。具体组、字段和选项由宿主公开。
+
+| 方法签名 | 用途和参数 | 执行结果 |
+| --- | --- | --- |
+| `WorkshopCommand ListGroups(string requestId, int offset = 0)` | 分页查找当前 Mod 可访问的配置组和字段描述。 | 组目录和下一页偏移。 |
+| `WorkshopCommand ListOptions(string requestId, string group, string field, int offset = 0)` | 查询某个枚举或列表字段的可选值。 | 选项和下一页偏移。 |
+| `WorkshopCommand GetGroup(string requestId, string group)` | 读取当前生效值、只读状态和覆盖归属。 | 配置组快照。 |
+| `WorkshopCommand ApplyOverride(string requestId, string group, IReadOnlyDictionary<string, object> values)` | 原子申请或更新一组字段，遵循宿主授权及覆盖策略。 | 完整校验并应用后的快照。 |
+| `WorkshopCommand ClearOverride(string requestId, string group)` | 释放由当前 Mod 持有的会话覆盖。 | 释放后的配置组快照。 |
 <a id="typed-method-patches"></a>
 
 ## 宿主方法补丁
@@ -445,7 +492,7 @@ return [WorkshopInventory.Grant("reward", itemId: "postcard", quantity: 2)];
 
 ### `WorkshopCanvas`
 
-绘制 640 × 240 的玩法画布。须声明 canvas 能力，绘制同一 ID 会替换原图元。 [源码](sdk/WorkshopMode.cs)
+通用玩法页的画布为 640 × 240。向 `WorkshopCanvasWindows.Draw` 提交图元时，以布局回执的实际内容区大小为坐标上限。须声明 canvas 能力，绘制同一 ID 会替换原图元。 [源码](sdk/WorkshopMode.cs)
 
 | 方法签名 | 用途和参数 | 执行结果 |
 | --- | --- | --- |
